@@ -29,6 +29,57 @@ go run . demo  # показывает связи на примере
 
 Замеры двух запросов и объяснение составных индексов приведены в [отчёте по оптимизации](PERFORMANCE.md). Повторить эксперимент можно командой `go run . benchmark`.
 
+## Отчёт по совместимым деталям
+
+Из папки `Sprint2/mongo_db` запускаем команды для базы `service_center`:
+
+```bash
+go run . compatibility-report          # расчёт по текущим данным
+go run . compatibility-report-refresh  # пересчёт и запись в model_compatibility_report
+go run . compatibility-report-saved    # чтение сохранённых строк
+```
+
+В отчёте одна строка на модель. `part_count` — число подходящих записей каталога. Одна деталь может учитываться у нескольких моделей.
+
+1. `$lookup` начинает с `equipment_models` и собирает в массив `parts` документы из `parts_catalog`, в чьём массиве `compatible_model_ids` есть `_id` модели. Команда `go run .` создаёт индекс на этом поле каталога.
+2. `$unwind` превращает каждый элемент `parts` в отдельную строку. Опция `preserveNullAndEmptyArrays: true` сохраняет модель с пустым массивом. [Документация MongoDB по $unwind](https://www.mongodb.com/docs/manual/reference/operator/aggregation/unwind/)
+3. `$group` собирает строки обратно по `_id` модели и прибавляет единицу за каждую найденную деталь. Строка с отсутствующим `parts._id` даёт ноль.
+4. При пересчёте тот же pipeline завершается стадией `$merge`. Временная коллекция принимает документы по `_id` модели. `whenNotMatched: "insert"` вставляет строку, а `whenMatched: "replace"` задаёт замену при совпадении ключа. Поскольку временная коллекция изначально пуста, при обычном пересчёте происходят вставки. После успешного расчёта `renameCollection` публикует результат под именем `model_compatibility_report`. Полная замена нужна, чтобы удалённые модели исчезали из отчёта, в том числе когда исходная коллекция полностью пуста. [Документация MongoDB по $merge](https://www.mongodb.com/docs/manual/reference/operator/aggregation/merge/) · [Документация по renameCollection](https://www.mongodb.com/docs/manual/reference/command/renameCollection/)
+
+Сохранённые данные соответствуют последнему опубликованному пересчёту. Команда чтения выполняет обычный `find` по итоговой коллекции. Для пересчёта учётной записи нужны права на создание и запись временной коллекции, её переименование и замену итоговой коллекции в пределах базы.
+
+### Проверка на тестовых данных
+
+Используем отдельный экземпляр MongoDB с пустой базой `service_center`. Укажи один и тот же `MONGODB_URI` для Go и `mongosh`. Выполняем `go run .`, затем открываем `mongosh "${MONGODB_URI:-mongodb://localhost:27017}"` и заполняем коллекции:
+
+```javascript
+use service_center
+const [a, b, c] = [ObjectId(), ObjectId(), ObjectId()];
+db.equipment_models.insertMany([
+  { _id: a, type: "laptop", manufacturer: "Demo", model: "A", model_key: "demo|a", specs: {} },
+  { _id: b, type: "laptop", manufacturer: "Demo", model: "B", model_key: "demo|b", specs: {} },
+  { _id: c, type: "laptop", manufacturer: "Demo", model: "C", model_key: "demo|c", specs: {} }
+]);
+db.parts_catalog.insertMany([
+  { pg_part_id: NumberLong("1"), category: "battery", attributes: {}, compatible_model_ids: [a, b] },
+  { pg_part_id: NumberLong("2"), category: "adapter", attributes: {}, compatible_model_ids: [a] }
+]);
+```
+
+Сравниваем вывод двух способов чтения:
+
+```bash
+go run . compatibility-report > /tmp/compatibility-live.tsv
+go run . compatibility-report-refresh
+go run . compatibility-report-saved > /tmp/compatibility-saved.tsv
+diff -u /tmp/compatibility-live.tsv /tmp/compatibility-saved.tsv
+cat /tmp/compatibility-saved.tsv
+```
+
+`diff` должен завершиться без вывода. Ожидаемые значения `part_count` для A, B и C — 2, 1 и 0. Повтори пересчёт и сравнение. Должны остаться те же три строки.
+
+Затем в `mongosh` выполни `db.equipment_models.deleteOne({ model_key: "demo|c" })` и `db.parts_catalog.deleteOne({ pg_part_id: NumberLong("2") })`. Текущий отчёт должен сразу показать A и B с одной деталью у каждой. Сохранённая версия должна показывать предыдущие три строки до запуска `compatibility-report-refresh`. После пересчёта обе команды чтения должны вернуть только A и B со счётчиком 1.
+
 ## Replica Set и проверка переключения primary
 
 В [Compose-стенде](../infra/mongo-replication/compose.yaml) три голосующих узла с данными в наборе `rs0`. Каждый хранит свою копию в отдельном Docker volume. Primary принимает записи и заносит операции в oplog, а secondary применяют операции из этого журнала. Для выборов нужно большинство голосов — два из трёх. После остановки primary оставшиеся узлы могут выбрать новый primary и подтверждать запись большинством. [Выборы в MongoDB](https://www.mongodb.com/docs/manual/core/replica-set-elections/)
