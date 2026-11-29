@@ -1,4 +1,2 @@
 #!/usr/bin/env bash
-set -e
-cd "$(dirname "$0")"
-go run . "$@"
+exec "$(dirname "$0")/scripts/start_mongo.sh" "$@"

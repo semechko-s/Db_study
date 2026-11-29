@@ -342,9 +342,9 @@ bulk.go опирается на unordered-семантику: после дуб�
 
 Прямых замеров ordered vs unordered нет, но есть косвенные данные:
 
-    mongo_db/INDEX_WRITE.md: ordered-вставка 20 000 документов партиями по 1000 — медиана 221,89 мс без доп. индекса и 256,91 мс с ним (+15,8%, +588 КиБ индексов).
+    mongo_db/docs/INDEX_WRITE.md: ordered-вставка 20 000 документов партиями по 1000 — медиана 221,89 мс без доп. индекса и 256,91 мс с ним (+15,8%, +588 КиБ индексов).
 
-    mongo_db/benchmark_result.json: после индекса {author.pg_employee_id:1, created_at:-1} запрос по request_events ушёл с COLLSCAN + SORT (43 мс, 120 000 документов) на IXSCAN (0 мс, 120 ключей).
+    mongo_db/results/benchmark_result.json: после индекса {author.pg_employee_id:1, created_at:-1} запрос по request_events ушёл с COLLSCAN + SORT (43 мс, 120 000 документов) на IXSCAN (0 мс, 120 ключей).
 
     scripts/lab3.1_report.md: доп. индекс на 1 000 000 строк в PostgreSQL — вставка с 2560,938 до 4581,082 мс (+78,9%), размер с 101 до 110 MB.
 
