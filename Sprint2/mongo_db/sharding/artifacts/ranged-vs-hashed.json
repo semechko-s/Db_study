@@ -1,0 +1,565 @@
+{
+  "serverVersion": "9.0.4",
+  "documentsPerCollection": 120000,
+  "distinctRequestIds": 5000,
+  "eventsPerRequest": 24,
+  "warmupsPerQuery": 1,
+  "measuredRunsPerQuery": 5,
+  "variants": [
+    {
+      "mode": "ranged",
+      "namespace": "service_center.request_events_ranged_6b0da2ea166e082842b5010e",
+      "key": {
+        "pg_request_id": 1
+      },
+      "chunks": [
+        {
+          "min": {
+            "pg_request_id": {
+              "$minKey": 1
+            }
+          },
+          "max": {
+            "pg_request_id": 2501
+          },
+          "shard": "shard1"
+        },
+        {
+          "min": {
+            "pg_request_id": 2501
+          },
+          "max": {
+            "pg_request_id": {
+              "$maxKey": 1
+            }
+          },
+          "shard": "shard2"
+        }
+      ],
+      "distribution": [
+        {
+          "shard": "shard1",
+          "count": 60000
+        },
+        {
+          "shard": "shard2",
+          "count": 60000
+        }
+      ],
+      "queries": [
+        {
+          "name": "equality",
+          "filter": {
+            "pg_request_id": 42
+          },
+          "medianExecutionTimeMillis": 0,
+          "runs": [
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 24,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 24,
+              "totalKeysExamined": 24
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 24,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 24,
+              "totalKeysExamined": 24
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 24,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 24,
+              "totalKeysExamined": 24
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 24,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 24,
+              "totalKeysExamined": 24
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 24,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 24,
+              "totalKeysExamined": 24
+            }
+          ]
+        },
+        {
+          "name": "narrow_range",
+          "filter": {
+            "pg_request_id": {
+              "$gte": 1,
+              "$lt": 101
+            }
+          },
+          "medianExecutionTimeMillis": 3,
+          "runs": [
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 2400,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 2400,
+              "totalKeysExamined": 2400
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 2400,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 2400,
+              "totalKeysExamined": 2400
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 2400,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 2400,
+              "totalKeysExamined": 2400
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 2400,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 2400,
+              "totalKeysExamined": 2400
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 2400,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 2400,
+              "totalKeysExamined": 2400
+            }
+          ]
+        },
+        {
+          "name": "cross_boundary",
+          "filter": {
+            "pg_request_id": {
+              "$gte": 2401,
+              "$lt": 2601
+            }
+          },
+          "medianExecutionTimeMillis": 3,
+          "runs": [
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 4800,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 4800,
+              "totalKeysExamined": 4800
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 4800,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 4800,
+              "totalKeysExamined": 4800
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 4800,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 4800,
+              "totalKeysExamined": 4800
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 4800,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 4800,
+              "totalKeysExamined": 4800
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 4800,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 4800,
+              "totalKeysExamined": 4800
+            }
+          ]
+        },
+        {
+          "name": "without_key",
+          "filter": {
+            "author.pg_employee_id": 42
+          },
+          "medianExecutionTimeMillis": 0,
+          "runs": [
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 120,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 120,
+              "totalKeysExamined": 120
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 120,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 120,
+              "totalKeysExamined": 120
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 120,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 120,
+              "totalKeysExamined": 120
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 120,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 120,
+              "totalKeysExamined": 120
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 120,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 120,
+              "totalKeysExamined": 120
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "hashed",
+      "namespace": "service_center.request_events_hashed_6b0da2ea166e082842b5010e",
+      "key": {
+        "pg_request_id": "hashed"
+      },
+      "chunks": [
+        {
+          "min": {
+            "pg_request_id": {
+              "$minKey": 1
+            }
+          },
+          "max": {
+            "pg_request_id": 0
+          },
+          "shard": "shard1"
+        },
+        {
+          "min": {
+            "pg_request_id": 0
+          },
+          "max": {
+            "pg_request_id": {
+              "$maxKey": 1
+            }
+          },
+          "shard": "shard2"
+        }
+      ],
+      "distribution": [
+        {
+          "shard": "shard1",
+          "count": 59400
+        },
+        {
+          "shard": "shard2",
+          "count": 60600
+        }
+      ],
+      "queries": [
+        {
+          "name": "equality",
+          "filter": {
+            "pg_request_id": 42
+          },
+          "medianExecutionTimeMillis": 0,
+          "runs": [
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 24,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 24,
+              "totalKeysExamined": 24
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 24,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 24,
+              "totalKeysExamined": 24
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 24,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 24,
+              "totalKeysExamined": 24
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 24,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 24,
+              "totalKeysExamined": 24
+            },
+            {
+              "shards": [
+                "shard1"
+              ],
+              "nReturned": 24,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 24,
+              "totalKeysExamined": 24
+            }
+          ]
+        },
+        {
+          "name": "narrow_range",
+          "filter": {
+            "pg_request_id": {
+              "$gte": 1,
+              "$lt": 101
+            }
+          },
+          "medianExecutionTimeMillis": 2,
+          "runs": [
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 2400,
+              "executionTimeMillis": 2,
+              "totalDocsExamined": 2400,
+              "totalKeysExamined": 2400
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 2400,
+              "executionTimeMillis": 2,
+              "totalDocsExamined": 2400,
+              "totalKeysExamined": 2400
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 2400,
+              "executionTimeMillis": 2,
+              "totalDocsExamined": 2400,
+              "totalKeysExamined": 2400
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 2400,
+              "executionTimeMillis": 2,
+              "totalDocsExamined": 2400,
+              "totalKeysExamined": 2400
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 2400,
+              "executionTimeMillis": 1,
+              "totalDocsExamined": 2400,
+              "totalKeysExamined": 2400
+            }
+          ]
+        },
+        {
+          "name": "cross_boundary",
+          "filter": {
+            "pg_request_id": {
+              "$gte": 2401,
+              "$lt": 2601
+            }
+          },
+          "medianExecutionTimeMillis": 3,
+          "runs": [
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 4800,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 4800,
+              "totalKeysExamined": 4800
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 4800,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 4800,
+              "totalKeysExamined": 4800
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 4800,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 4800,
+              "totalKeysExamined": 4800
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 4800,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 4800,
+              "totalKeysExamined": 4800
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 4800,
+              "executionTimeMillis": 3,
+              "totalDocsExamined": 4800,
+              "totalKeysExamined": 4800
+            }
+          ]
+        },
+        {
+          "name": "without_key",
+          "filter": {
+            "author.pg_employee_id": 42
+          },
+          "medianExecutionTimeMillis": 0,
+          "runs": [
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 120,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 120,
+              "totalKeysExamined": 120
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 120,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 120,
+              "totalKeysExamined": 120
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 120,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 120,
+              "totalKeysExamined": 120
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 120,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 120,
+              "totalKeysExamined": 120
+            },
+            {
+              "shards": [
+                "shard1",
+                "shard2"
+              ],
+              "nReturned": 120,
+              "executionTimeMillis": 0,
+              "totalDocsExamined": 120,
+              "totalKeysExamined": 120
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
