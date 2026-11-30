@@ -2,3 +2,8 @@
 *.venv
 Sprint2/.env
 opencode.json
+
+# MongoDB sharding lab
+Sprint2/mongo_db/sharding/.env
+Sprint2/mongo_db/sharding/secrets/
+Sprint2/mongo_db/sharding/*.archive

@@ -1,0 +1,34 @@
+{
+  shardKey: {
+    pg_request_id: 'hashed'
+  },
+  targeted: {
+    filter: {
+      pg_request_id: 1
+    },
+    summary: {
+      shards: [
+        'shard1'
+      ],
+      nReturned: 24,
+      executionTimeMillis: 2,
+      totalKeysExamined: 24,
+      totalDocsExamined: 24
+    }
+  },
+  scatterGather: {
+    filter: {
+      type: 'comment_added'
+    },
+    summary: {
+      shards: [
+        'shard1',
+        'shard2'
+      ],
+      nReturned: 120000,
+      executionTimeMillis: 33,
+      totalKeysExamined: 0,
+      totalDocsExamined: 120000
+    }
+  }
+}
