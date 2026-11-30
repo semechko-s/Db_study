@@ -1,0 +1,6 @@
+{
+  "summary": {"total_events": 3},
+  "by_type": [{"_id": "created", "count": 2}, {"_id": "diagnostic_added", "count": 1}],
+  "top_employees": [{"_id": 10, "count": 2}, {"_id": 20, "count": 1}],
+  "by_day": [{"_id": "2026-11-28", "count": 2}, {"_id": "2026-11-29", "count": 1}]
+}
