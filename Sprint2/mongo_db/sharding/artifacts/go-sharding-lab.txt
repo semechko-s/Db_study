@@ -1,0 +1,8 @@
+Chunks (inclusive min, exclusive max):
+  [MinKey, 100) -> shard1
+  [100, MaxKey) -> shard2
+PASS targeted map[pg_request_id:10] -> [shard1]
+PASS scatter-gather map[type:comment_added] -> [shard1 shard2]
+Hot range map[pg_request_id:map[$gte:10 $lt:20]], 200 reads:
+  shard1: 200 -> 400 (delta +200)
+  shard2: 0 -> 0 (delta +0)

@@ -67,6 +67,19 @@ docker compose --env-file .env ps -a
 docker compose --env-file .env --profile tools up -d client
 ```
 
+## Учебный эксперимент на Go
+
+После успешного завершения `cluster-init` запусти из этого каталога:
+
+```bash
+set -a
+source .env
+set +a
+go run ./lab
+```
+
+Скрипт создаёт учебную коллекцию `request_events_go_lab`. [Результаты запуска](artifacts/go-sharding-lab.txt).
+
 ## Проведение эксперимента
 
 ### 1. Проверка состояния кластера
