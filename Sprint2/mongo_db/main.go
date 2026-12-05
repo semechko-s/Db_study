@@ -66,8 +66,24 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) == 2 {
+		db := client.Database("service_center")
+		switch os.Args[1] {
+		case "compatibility-report", "compatibility-report-saved":
+			if err := printCompatibilityReport(ctx, db, os.Args[1] == "compatibility-report-saved"); err != nil {
+				log.Fatal(err)
+			}
+			return
+		case "compatibility-report-refresh":
+			if err := refreshCompatibilityReport(ctx, db); err != nil {
+				log.Fatal(err)
+			}
+			fmt.Println("Обновлена коллекция", compatibilityReportCollection)
+			return
+		}
+	}
 	if len(os.Args) > 1 {
-		log.Fatal("usage: go run . [demo|benchmark|bulk|transaction|index-write]")
+		log.Fatal("usage: go run . [demo|benchmark|bulk|transaction|index-write|compatibility-report|compatibility-report-refresh|compatibility-report-saved]")
 	}
 	if err = createIndexes(ctx, client.Database("service_center")); err != nil {
 		log.Fatal(err)

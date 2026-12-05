@@ -4,7 +4,7 @@
 
 После диагностики нужно сохранить подробный протокол в diagnostic_reports и связанное событие diagnosis_recorded в request_events. Обе записи должны фиксироваться вместе.
 
-Базовый сценарий и WithTransaction находятся в существующем transaction.go. В рамках этого эксперимента добавлены явная проверка первой записи внутри транзакции, проверка ошибки валидации с кодом 121 и сообщения о результате отката.
+Базовый сценарий и WithTransaction находятся в [transaction.go](../transaction.go). В рамках этого эксперимента добавлены явная проверка первой записи внутри транзакции, проверка ошибки валидации с кодом 121 и сообщения о результате отката.
 
 ## Внедрение ошибки
 
@@ -20,7 +20,7 @@
 
 ## Проверенный результат
 
-Проверка выполнена 22 ноября 2026 года на MongoDB 9.0.4, в отдельном локальном Replica Set из одного узла. URI задаёт primary, majority read concern и majority write concern. Полный вывод сохранён в transaction_result.txt.
+Проверка выполнена 22 ноября 2026 года на MongoDB 9.0.4, в отдельном локальном Replica Set из одного узла. URI задаёт primary, majority read concern и majority write concern. Полный вывод сохранён в [transaction_result.txt](../results/transaction_result.txt).
 
 ```text
 SUCCESS: diagnostic report and event committed
@@ -67,7 +67,7 @@ throw new Error("PRIMARY не появился за 30 секунд");
 После сообщения `PRIMARY готов` перейти в папку проекта и настроить подключение:
 
 ```bash
-cd /Users/ann/proga/Db_study/Sprint2/mongo_db
+cd Sprint2/mongo_db
 export MONGODB_URI='mongodb://127.0.0.1:37223/?replicaSet=rsTest&readConcernLevel=majority&w=majority&readPreference=primary'
 ```
 
@@ -77,7 +77,7 @@ export MONGODB_URI='mongodb://127.0.0.1:37223/?replicaSet=rsTest&readConcernLeve
 (
   set -e
   set -o pipefail
-  go run . transaction 2>&1 | tee transaction_result.txt
+  go run . transaction 2>&1 | tee results/transaction_result.txt
 )
 ```
 

@@ -30,7 +30,7 @@
 Из `Sprint2/mongo_db` с заданным `MONGODB_URI` тестового сервера:
 
 ```bash
-go run . index-write > index_write_result.json
+go run . index-write > results/index_write_result.json
 ```
 
-Код — `index_write.go`.
+Код эксперимента находится в [index_write.go](../index_write.go), сохранённые замеры — в [index_write_result.json](../results/index_write_result.json).

@@ -1,0 +1,18 @@
+{
+  namespace: 'service_center.request_events_shard_lab',
+  totalDocuments: 120000,
+  distribution: [
+    {
+      shard: 'shard1',
+      documentCount: 60600,
+      storageBytes: 3928064,
+      totalIndexBytes: 9666560
+    },
+    {
+      shard: 'shard2',
+      documentCount: 59400,
+      storageBytes: 3842048,
+      totalIndexBytes: 9457664
+    }
+  ]
+}

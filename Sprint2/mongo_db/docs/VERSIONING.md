@@ -18,7 +18,7 @@
 
 ## Утилита миграции
 
-Файл `migration/main.go` — самостоятельная команда, использующая уже имеющийся MongoDB Go driver из `go.mod` проекта. Из папки `Sprint2/mongo_db`:
+Файл [migration/main.go](../migration/main.go) — самостоятельная команда, использующая уже имеющийся MongoDB Go driver из `go.mod` проекта. Из папки `Sprint2/mongo_db`:
 
 ```sh
 go run ./migration/main.go status --db migration_test_manual
