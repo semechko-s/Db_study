@@ -1,15 +1,35 @@
-# КТ-07 — модель Redis
+# КТ-07-08 — модель Redis
 
-Redis — вспомогательное хранилище, не источник истины. PostgreSQL хранит бизнес-данные, MongoDB — документы каталога и событий. Ниже проектирование, а не реализованная интеграция.
+Redis — вспомогательное хранилище, не источник истины. PostgreSQL хранит бизнес-данные, MongoDB — документы каталога и событий. Реализован кэш отчёта совместимости; присутствие ниже остаётся проектным сценарием.
 
 | Сценарий | Ключ | Тип | TTL | Восстановление |
 |---|---|---|---|---|
-| Кэш документа запчасти | `cache:part:<pg_part_id>` | String (JSON) | 300 с | MongoDB `parts_catalog`, поиск по `pg_part_id` |
+| Отчёт совместимости | `db-study:<namespace>:<database>:compatibility-report:v1` | String (JSON) | 300 с | Агрегация MongoDB по `equipment_models` и `parts_catalog` |
 | Присутствие сотрудника в заявке | `presence:request:<request_id>:employee:<employee_id>` | String | 60 с | Новые heartbeat от авторизованных клиентов |
 
 ## Кэширование (cache-aside)
 
-GET ключа; при промахе прочитать MongoDB, сериализовать документ и выполнить `SET key value EX 300`. После успешного изменения или удаления документа выполнить DEL ключа. TTL ограничивает жизнь каждой кэшированной копии; при гонке чтения и записи возможна устаревшая копия до истечения TTL. Для критичных бизнес-операций читать источник истины, не кэш. При недоступности Redis читать MongoDB напрямую. Не кэшировать ошибки. После потери Redis кэш заполнится по запросам.
+`compatibility-report` проверяет Redis до запуска агрегации. При hit он выводит кэшированный отчёт; при miss читает MongoDB и сохраняет JSON-массив строк (`manufacturer`, `model`, `part_count`) с TTL 300 с. Пустой отчёт хранится как `[]`. Ошибки MongoDB не кэшируются и завершают команду с ненулевым кодом без частичного отчёта. Невалидный JSON считается промахом. При ошибке GET отчёт читается напрямую из MongoDB; ошибка SET не мешает вернуть отчёт. Таймаут Redis — 250 мс на операцию. `compatibility-report-saved` не использует этот кэш.
+
+После успешной записи в `equipment_models` или `parts_catalog` через `Create`, `Update`, `Delete` приложение выполняет `DEL`. Ошибка `DEL` логируется, но не делает успешную запись неуспешной. После прямых записей в MongoDB выполните `compatibility-report-invalidate` с теми же настройками Redis. При сбое инвалидации или при гонке агрегации с записью кэш может быть устаревшим до истечения TTL сохранённой копии. Для строго актуального чтения запускайте отчёт без `REDIS_URL`.
+
+Проверка из каталога `Sprint2/mongo_db` при работающих MongoDB и Redis:
+
+```bash
+docker run -d --name db-study-redis -p 127.0.0.1:6379:6379 redis:7
+docker exec db-study-redis redis-cli PING
+export REDIS_URL=redis://127.0.0.1:6379/0
+export REDIS_CACHE_NAMESPACE=local
+go run . compatibility-report-invalidate
+go run . compatibility-report  # miss
+go run . compatibility-report  # hit
+redis-cli TTL db-study:local:service_center:compatibility-report:v1
+go run . compatibility-report-invalidate
+go run . compatibility-report  # miss
+REDIS_URL=redis://127.0.0.1:1/0 go run . compatibility-report  # bypass → MongoDB
+```
+
+При использовании общего Redis задайте уникальный `REDIS_CACHE_NAMESPACE` для каждого источника MongoDB и одинаковый namespace для читателей и писателей одного источника. Без `REDIS_URL` кэш отключён.
 
 ## Предметный сценарий: присутствие в заявке
 
@@ -18,10 +38,6 @@ GET ключа; при промахе прочитать MongoDB, сериали
 Пример команд (условные идентификаторы):
 
 ```redis
-SET cache:part:1001 '{"pg_part_id":1001}' EX 300
-GET cache:part:1001
-TTL cache:part:1001
-DEL cache:part:1001
 SET presence:request:42:employee:10 active EX 60
 GET presence:request:42:employee:10
 TTL presence:request:42:employee:10

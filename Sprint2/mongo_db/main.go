@@ -19,6 +19,12 @@ var collections = []string{"equipment_models", "parts_catalog", "diagnostic_repo
 func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	if len(os.Args) == 2 && os.Args[1] == "compatibility-report-invalidate" {
+		if err := invalidateCompatibilityCache(ctx, "service_center"); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	uri := os.Getenv("MONGODB_URI")
 	if uri == "" {
 		uri = "mongodb://localhost:27017"
@@ -28,8 +34,10 @@ func main() {
 		log.Fatal(err)
 	}
 	defer client.Disconnect(context.Background())
-	if err = client.Ping(ctx, nil); err != nil {
-		log.Fatal(err)
+	if len(os.Args) != 2 || os.Args[1] != "compatibility-report" {
+		if err = client.Ping(ctx, nil); err != nil {
+			log.Fatal(err)
+		}
 	}
 	if len(os.Args) == 2 && os.Args[1] == "bulk" {
 		if err = bulkDemo(client, os.Stdout); err != nil {
@@ -83,7 +91,7 @@ func main() {
 		}
 	}
 	if len(os.Args) > 1 {
-		log.Fatal("usage: go run . [demo|benchmark|bulk|transaction|index-write|compatibility-report|compatibility-report-refresh|compatibility-report-saved]")
+		log.Fatal("usage: go run . [demo|benchmark|bulk|transaction|index-write|compatibility-report|compatibility-report-refresh|compatibility-report-saved|compatibility-report-invalidate]")
 	}
 	if err = createIndexes(ctx, client.Database("service_center")); err != nil {
 		log.Fatal(err)
@@ -253,6 +261,7 @@ func Create(ctx context.Context, db *mongo.Database, c string, d bson.M) (interf
 	if err != nil {
 		return nil, err
 	}
+	invalidateCatalogWrite(db.Name(), c)
 	return result.InsertedID, nil
 }
 
@@ -288,6 +297,9 @@ func Update(ctx context.Context, db *mongo.Database, c string, id interface{}, c
 	if err == nil && result.MatchedCount == 0 {
 		return mongo.ErrNoDocuments
 	}
+	if err == nil && result.ModifiedCount > 0 {
+		invalidateCatalogWrite(db.Name(), c)
+	}
 	return err
 }
 
@@ -307,6 +319,9 @@ func Delete(ctx context.Context, db *mongo.Database, c string, id interface{}) e
 	result, err := db.Collection(c).DeleteOne(ctx, bson.M{"_id": id})
 	if err == nil && result.DeletedCount == 0 {
 		return mongo.ErrNoDocuments
+	}
+	if err == nil {
+		invalidateCatalogWrite(db.Name(), c)
 	}
 	return err
 }

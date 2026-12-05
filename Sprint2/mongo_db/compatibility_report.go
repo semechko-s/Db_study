@@ -14,6 +14,12 @@ import (
 
 const compatibilityReportCollection = "model_compatibility_report"
 
+type compatibilityRow struct {
+	Manufacturer string `bson:"manufacturer" json:"manufacturer"`
+	Model        string `bson:"model" json:"model"`
+	PartCount    int64  `bson:"part_count" json:"part_count"`
+}
+
 func compatibilityPipeline() mongo.Pipeline {
 	return mongo.Pipeline{
 		{{Key: "$lookup", Value: bson.M{
@@ -68,6 +74,30 @@ func refreshCompatibilityReport(ctx context.Context, db *mongo.Database) error {
 }
 
 func printCompatibilityReport(ctx context.Context, db *mongo.Database, saved bool) error {
+	load := func() ([]compatibilityRow, error) { return loadCompatibilityReport(ctx, db, saved) }
+	var rows []compatibilityRow
+	var err error
+	var cache *reportCache
+	if !saved {
+		cache = openReportCache(db.Name())
+	}
+	if cache == nil {
+		rows, err = load()
+	} else {
+		defer cache.client.Close()
+		rows, err = cachedCompatibilityReport(ctx, cache, load)
+	}
+	if err != nil {
+		return fmt.Errorf("read compatibility report from MongoDB: %w", err)
+	}
+	fmt.Println("manufacturer\tmodel\tpart_count")
+	for _, row := range rows {
+		fmt.Printf("%s\t%s\t%d\n", row.Manufacturer, row.Model, row.PartCount)
+	}
+	return nil
+}
+
+func loadCompatibilityReport(ctx context.Context, db *mongo.Database, saved bool) ([]compatibilityRow, error) {
 	order := bson.D{{Key: "manufacturer", Value: 1}, {Key: "model", Value: 1}, {Key: "_id", Value: 1}}
 	var cursor *mongo.Cursor
 	var err error
@@ -78,21 +108,11 @@ func printCompatibilityReport(ctx context.Context, db *mongo.Database, saved boo
 		cursor, err = db.Collection("equipment_models").Aggregate(ctx, pipeline)
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer cursor.Close(ctx)
-
-	fmt.Println("manufacturer\tmodel\tpart_count")
-	for cursor.Next(ctx) {
-		var row struct {
-			Manufacturer string `bson:"manufacturer"`
-			Model        string `bson:"model"`
-			PartCount    int64  `bson:"part_count"`
-		}
-		if err := cursor.Decode(&row); err != nil {
-			return err
-		}
-		fmt.Printf("%s\t%s\t%d\n", row.Manufacturer, row.Model, row.PartCount)
+	rows := make([]compatibilityRow, 0)
+	if err := cursor.All(ctx, &rows); err != nil {
+		return nil, err
 	}
-	return cursor.Err()
+	return rows, nil
 }
