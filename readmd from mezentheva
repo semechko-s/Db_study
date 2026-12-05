@@ -1,49 +1,47 @@
-# КТ-07 — модель Redis: объём и TTL
+# КТ-07 — Redis: объём, TTL и метрики
 
-Redis — вспомогательное хранилище, не источник истины. PostgreSQL хранит бизнес-данные, MongoDB — документы каталога и событий. Ниже — оценка объёма и срока жизни данных Redis для сценариев, зафиксированных в `REDIS.md`.
+Данные по Redis в присланных файлах ограничены `REDIS.md`: два сценария, оба уже спроектированы. Ниже — оценка объёма, срок жизни и способ сбора метрик, с привязкой к фактическим числам из `generator_test_results.md`, `migrations/001`, `002`, `003`, `main.go`, `bulk.go`, `benchmark_result.json`.
 
-## Сценарии
+## 1. Сценарии и ключи
 
 | Сценарий | Ключ | Тип | TTL | Источник истины |
 |---|---|---|---:|---|
 | Кэш документа запчасти | `cache:part:<pg_part_id>` | String (JSON) | 300 с | MongoDB `parts_catalog` по `pg_part_id` |
 | Присутствие сотрудника в заявке | `presence:request:<request_id>:employee:<employee_id>` | String | 60 с | Heartbeat авторизованных клиентов |
 
-## Оценка объёма
+## 2. Объём
 
-### Кэш документа запчасти
+### 2.1. `cache:part:*`
 
-Документ `parts_catalog` (по `main.go` и `README.md`) содержит `pg_part_id`, `category`, `attributes`, `compatible_model_ids`, `install_notes`, `pg_snapshot`. Одно значение после JSON-сериализации — **≈ 600–1 200 байт**, в среднем ≈ 900 байт.
+Документ `parts_catalog` (валидатор в `main.go`): `pg_part_id`, `category`, `attributes`, `compatible_model_ids`, `install_notes`, `pg_snapshot`. Одно значение после JSON-сериализации — **≈ 600–1 200 байт**, среднее ≈ 900 байт.
 
-Количество ключей равно числу записей в `part` (`generate_data.py`: артикул `GEN-PART-XXXXXXXX` уникален на каждую запчасть):
+Ключей столько же, сколько записей в `part` (`generate_data.py`: артикул `GEN-PART-XXXXXXXX` уникален на каждую запчасть):
 
-| Профиль | Записей `part` | Объём |
+| Профиль | `part` | Объём |
 |---|---:|---:|
 | development | 50 | ≈ 45 КБ |
 | load | 100 | ≈ 90 КБ |
 | сводная БД | 164 | ≈ 150 КБ |
-| рост ×100 | 16 400 | ≈ 15 МБ |
-| рост ×1000 | 164 000 | ≈ 150 МБ |
+| ×100 | 16 400 | ≈ 15 МБ |
+| ×1000 | 164 000 | ≈ 150 МБ |
 
-С учётом overhead Redis на маленькие ключи (≈ 2×) — **≈ 300 КБ в тестах**, **≈ 300 МБ при ×1000**.
+С overhead Redis (≈ 2× для значений < 1 КБ) — **≈ 300 КБ в тестах**, **≈ 300 МБ при ×1000**.
 
-### Присутствие сотрудника в заявке
+### 2.2. `presence:*`
 
-Ключ `presence:request:<request_id>:employee:<employee_id>`, значение `active`. Ключ длинный (≈ 60–70 байт), значение короткое, поэтому overhead Redis доминирует.
+Ключ ≈ 60–70 байт, значение `active`. По `uq_master_assignment_one_active_per_request` (миграция 002) на заявку — один активный мастер:
 
-По `master_assignment` (`uq_master_assignment_one_active_per_request`, миграция 002) на одну заявку — один активный мастер:
-
-| Профиль | Активных назначений | Объём |
+| Профиль | `master_assignment` | Объём |
 |---|---:|---:|
 | development | 100 | ≈ 10 КБ |
 | load | 100 | ≈ 10 КБ |
 | сводная БД | 203 | ≈ 20 КБ |
-| рост ×100 | 20 300 | ≈ 2 МБ |
-| рост ×1000 | 203 000 | ≈ 20 МБ |
+| ×100 | 20 300 | ≈ 2 МБ |
+| ×1000 | 203 000 | ≈ 20 МБ |
 
-С учётом overhead — **≈ 40 КБ в тестах**, **≈ 40 МБ при ×1000**.
+С overhead — **≈ 40 КБ в тестах**, **≈ 40 МБ при ×1000**.
 
-### Сводка
+### 2.3. Сводка
 
 | Сценарий | TTL | Ключей (тесты) | Объём (тесты) | Объём (×1000) |
 |---|---:|---:|---:|---:|
@@ -51,28 +49,94 @@ Redis — вспомогательное хранилище, не источни
 | `presence:*` | 60 с | 100–203 | ≈ 10–20 КБ | ≈ 10–20 МБ |
 | **Итого** | — | **150–367** | **≈ 55–170 КБ** | **≈ 55–170 МБ** |
 
-С учётом overhead Redis (≈ 2×) — **≈ 110–340 КБ в тестах**, **≈ 110–340 МБ при ×1000**. Рекомендуемый `maxmemory` — **256–512 МБ** с политикой `volatile-lru` (все ключи имеют TTL).
+С overhead — **≈ 110–340 КБ в тестах**, **≈ 110–340 МБ при ×1000**. Рекомендуемый `maxmemory` — **256–512 МБ** с `volatile-lru` (все ключи с TTL).
 
-## Обоснование TTL
+## 3. Обоснование TTL
 
-### Кэш запчасти — 300 с
+### 3.1. `cache:part:*` — 300 с
 
-- `parts_catalog` — справочник, меняется при добавлении или редактировании запчасти.
-- В `README.md` сказано: «Копия `name` и `article` в `parts_catalog.pg_snapshot` нужна только для поиска по каталогу. Она обновляется из PostgreSQL, при расхождении побеждает PostgreSQL» — устаревание на 5 минут допустимо.
+- `parts_catalog` — справочник, меняется при добавлении/редактировании запчасти.
+- В `README.md`: «Копия `name` и `article` в `parts_catalog.pg_snapshot` нужна только для поиска по каталогу. Она обновляется из PostgreSQL, при расхождении побеждает PostgreSQL» — устаревание на 5 минут допустимо.
 - Остаток `part.stock_quantity` в Redis не кэшируется, поэтому ACID-инварианты `migrations/003` и `business_rule_09.md` не затрагиваются.
-- Инвалидация: `DEL cache:part:<pg_part_id>` после успешного изменения или удаления документа; TTL — страховка на случай пропущенного `DEL`.
+- Инвалидация: `DEL cache:part:<pg_part_id>` после изменения/удаления документа; TTL — страховка на случай пропущенного `DEL`.
 
-### Присутствие — 60 с при heartbeat 20 с
+### 3.2. `presence:*` — 60 с при heartbeat 20 с
 
 - 20 с × 3 = 60 с — запас на два пропущенных heartbeat.
 - При прекращении heartbeat ключ исчезает не позднее 60 с после последнего сигнала.
 - После перезапуска Redis активные клиенты восстановят присутствие очередным heartbeat — источник истины здесь клиент, а не Redis.
-- В `REDIS.md` явно сказано: «Это информационный индикатор, не блокировка и не доказательство фактической работы» — presence не участвует в ACID-инвариантах (`uq_master_assignment_one_active_per_request` остаётся в PostgreSQL).
+- В `REDIS.md`: «Это информационный индикатор, не блокировка и не доказательство фактической работы» — presence не участвует в ACID-инвариантах (`uq_master_assignment_one_active_per_request` остаётся в PostgreSQL).
 
-## Риски и что уточнить
+## 4. Метрики
 
-1. **Реальные замеры `MEMORY USAGE`** на representative-ключах `cache:part:*` и `presence:*` — текущие оценки по типам из `migrations/001`, без реального JSON.
-2. **`infra/redis/compose.yaml`** — от `maxmemory`, `maxmemory-policy`, `appendonly` зависит поведение при переполнении и перезапуске.
-3. **Счётчик вкладок для presence** — при нескольких вкладках одного сотрудника нужен `INCR`/`DECR` или отдельный ключ на вкладку; иначе `DEL` при закрытии одной вкладки снимет presence для всех.
-4. **Инвалидация `cache:part:*`** — при массовой синхронизации из `bulk.go` `DEL` может идти пачкой; для неблокирующего удаления стоит использовать `UNLINK`.
-5. **Метрики hit/miss** — без них нельзя подтвердить, что TTL 300 с оптимален; возможно, стоит увеличить до 600–900 с при низком hit rate.
+### 4.1. Hit rate / miss rate
+
+**Серверные счётчики** (`INFO stats`): `keyspace_hits`, `keyspace_misses`. Hit rate = `keyspace_hits / (keyspace_hits + keyspace_misses)`. Даёт агрегат по инстансу, без разделения по типам ключей.
+
+**Прикладные счётчики** — нужны для разделения по `cache:part` и `presence`. Обёртка в коде клиента Redis:
+
+```
+val, err := rdb.Get(ctx, key).Result()
+switch {
+case err == redis.Nil:
+    missCounter.WithLabelValues(keyClass(key)).Inc()
+case err == nil:
+    hitCounter.WithLabelValues(keyClass(key)).Inc()
+}
+```
+
+`keyClass` возвращает `cache:part` для `cache:part:*` и `presence` для `presence:*`.
+
+### 4.2. Время получения результата
+
+Три уровня:
+
+| Уровень | Что меряем | Источник |
+|---|---|---|
+| Redis-операция | `GET`/`SET`/`MGET` | таймер вокруг вызова; `INFO commandstats` (`usec_per_call`) |
+| Промах | чтение MongoDB + `SET` | таймер вокруг `FindOne` + `Set` |
+| Бизнес-операция | от запроса до ответа | HTTP-middleware / gRPC-interceptor |
+
+Prometheus-метрики:
+
+```
+redis_op_duration_seconds{op="get|set|mget",key_class="cache:part|presence"}
+mongo_fallback_duration_seconds{key_class="cache:part"}
+request_duration_seconds{endpoint="/parts/{id}"}
+redis_ops_total{op,key_class,result="hit|miss"}
+```
+
+Latency p50/p95/p99 считается по гистограммам Prometheus.
+
+### 4.3. Что нужно для воспроизводимости
+
+- **`infra/redis/compose.yaml`** — сейчас в присланных файлах Redis-сервиса нет (есть только MongoDB и Postgres-replication). Нужно знать `maxmemory`, `maxmemory-policy`, `appendonly`.
+- **Код клиента Redis** — в присланных файлах его нет; обёртка для hit/miss и таймеров должна быть в приложении.
+- **Профиль нагрузки** — `generate_data.py --mode load` (есть), `seed=45`, `part=100`, `master_assignment=100`.
+- **Прогрев** — заполнить `cache:part:*` перед замером (аналог прогрева в `mongo_db/benchmark.go`: первый прогон исключается).
+- **Метрики-библиотека** — Prometheus `client_golang` или OpenTelemetry.
+
+## 5. Что уже подтверждено файлами
+
+- **Объём `cache:part:*`**: количество ключей = `part` (50/100/164/16 400/164 000) — из `generator_test_results.md`.
+- **Объём `presence:*`**: количество ключей ≈ активные `master_assignment` (100/203/20 300/203 000) — из `uq_master_assignment_one_active_per_request` и `generator_test_results.md`.
+- **Размер значения `parts_catalog`**: по валидатору `main.go` (`pg_part_id`, `category`, `attributes`, `compatible_model_ids`, `install_notes`, `pg_snapshot`) и типам `migrations/001`.
+- **TTL 300 с и 60 с** — из `REDIS.md`.
+- **Presence не участвует в ACID** — из `REDIS.md` и `migrations/002`.
+- **Остаток не кэшируется** — `REDIS.md` не содержит `stock:*`; триггер `check_part_reservation_stock` (миграция 003) остаётся в PostgreSQL.
+
+## 6. Что не подтверждено и требует уточнения
+
+1. **`infra/redis/compose.yaml`** — в присланных файлах Redis-сервиса нет; `maxmemory`, `maxmemory-policy`, `appendonly` неизвестны.
+2. **Код клиента Redis** — отсутствует; hit/miss и таймеры нужно добавить в приложение.
+3. **Реальные `MEMORY USAGE`** на representative-ключах `cache:part:*` и `presence:*` — оценки по типам из `migrations/001`, без реального JSON.
+4. **Счётчик вкладок для presence** — при нескольких вкладках одного сотрудника `DEL` при закрытии одной снимет presence для всех; нужен `INCR`/`DECR` или отдельный ключ на вкладку.
+5. **Массовая инвалидация `cache:part:*`** — при синхронизации из `bulk.go` `DEL` может идти пачкой; для неблокирующего удаления — `UNLINK`.
+6. **Метрики hit/miss для `presence:*`** — по своей природе presence почти всегда «miss» при проверке через `MGET` известных сотрудников; hit rate здесь менее информативен, чем latency и количество активных ключей.
+
+## 7. Итог
+
+- **Объём:** в тестах **≈ 55–170 КБ** (с overhead ≈ 110–340 КБ), при ×1000 — **≈ 55–170 МБ** (с overhead ≈ 110–340 МБ). `maxmemory` **256–512 МБ**, `volatile-lru`.
+- **TTL:** 300 с для `cache:part:*`, 60 с для `presence:*` — обоснованы бизнес-правилами и не затрагивают ACID-инварианты PostgreSQL.
+- **Метрики:** hit/miss — через `INFO stats` (агрегат) и прикладные счётчики с меткой `key_class`; latency — три гистограммы (Redis-операция, промах, бизнес-операция); p50/p95/p99 — по гистограммам Prometheus.
+- **Для точной настройки** нужны `infra/redis/compose.yaml`, код клиента Redis, замеры `MEMORY USAGE` и метрики hit/miss — без них оценка остаётся проектной, но опирается на фактические числа из `generator_test_results.md` и типы из `migrations/001`.
