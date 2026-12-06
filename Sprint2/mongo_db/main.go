@@ -17,10 +17,16 @@ import (
 var collections = []string{"equipment_models", "parts_catalog", "diagnostic_reports", "request_events"}
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "serve" {
+		if err := serveBusinessAPI(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if len(os.Args) == 2 && os.Args[1] == "compatibility-report-invalidate" {
-		if err := invalidateCompatibilityCache(ctx, "service_center"); err != nil {
+		if err := invalidateCompatibilityCache(ctx, mongoDatabaseName()); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -75,7 +81,7 @@ func main() {
 		return
 	}
 	if len(os.Args) == 2 {
-		db := client.Database("service_center")
+		db := client.Database(mongoDatabaseName())
 		switch os.Args[1] {
 		case "compatibility-report", "compatibility-report-saved":
 			if err := printCompatibilityReport(ctx, db, os.Args[1] == "compatibility-report-saved"); err != nil {
@@ -91,9 +97,9 @@ func main() {
 		}
 	}
 	if len(os.Args) > 1 {
-		log.Fatal("usage: go run . [demo|benchmark|bulk|transaction|index-write|compatibility-report|compatibility-report-refresh|compatibility-report-saved|compatibility-report-invalidate]")
+		log.Fatal("usage: go run . [serve|demo|benchmark|bulk|transaction|index-write|compatibility-report|compatibility-report-refresh|compatibility-report-saved|compatibility-report-invalidate]")
 	}
-	if err = createIndexes(ctx, client.Database("service_center")); err != nil {
+	if err = createIndexes(ctx, client.Database(mongoDatabaseName())); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("MongoDB готова")

@@ -1,5 +1,7 @@
 # Документная модель MongoDB
 
+HTTP API спринта 8: [запуск и шесть бизнес-endpoints](../api/README.md), [OpenAPI](../api/openapi.yaml), [примеры запросов](../api/requests.http). Запуск: `go run . serve`.
+
 В базе `service_center` используются четыре коллекции из [README спринта](../README.md#распределение-данных-между-postgresql-и-mongodb).
 
 | Коллекция | Данные |
