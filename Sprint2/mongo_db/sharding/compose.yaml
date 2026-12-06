@@ -207,6 +207,80 @@ services:
     networks:
       - sharded_network
 
+  shard1-secondary1:
+    image: mongo:8.0.30-noble
+    command:
+      - mongod
+      - --shardsvr
+      - --replSet
+      - ${MONGO_SHARD1_REPLICA_SET:-shard1-rs}
+      - --port
+      - "27017"
+      - --keyFile
+      - /etc/mongodb-keyfile/mongo-keyfile
+      - --bind_ip_all
+      - --auth
+      - --oplogSize
+      - "256"
+      - --wiredTigerCacheSizeGB
+      - "0.25"
+    volumes:
+      - shard1_secondary1_data:/data/db
+      - shard1_secondary1_config:/data/configdb
+      - keyfile_data:/etc/mongodb-keyfile:ro
+    depends_on:
+      keyfile-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1
+          --eval 'quit(db.adminCommand({ ping: 1 }).ok ? 0 : 2)'
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks:
+      - sharded_network
+
+  shard1-secondary2:
+    image: mongo:8.0.30-noble
+    command:
+      - mongod
+      - --shardsvr
+      - --replSet
+      - ${MONGO_SHARD1_REPLICA_SET:-shard1-rs}
+      - --port
+      - "27017"
+      - --keyFile
+      - /etc/mongodb-keyfile/mongo-keyfile
+      - --bind_ip_all
+      - --auth
+      - --oplogSize
+      - "256"
+      - --wiredTigerCacheSizeGB
+      - "0.25"
+    volumes:
+      - shard1_secondary2_data:/data/db
+      - shard1_secondary2_config:/data/configdb
+      - keyfile_data:/etc/mongodb-keyfile:ro
+    depends_on:
+      keyfile-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1
+          --eval 'quit(db.adminCommand({ ping: 1 }).ok ? 0 : 2)'
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks:
+      - sharded_network
+
   shard2:
     image: mongo:8.0.30-noble
     entrypoint:
@@ -237,6 +311,80 @@ services:
       - shard2_config:/data/configdb
       - keyfile_data:/etc/mongodb-keyfile:ro
       - ./scripts:/scripts:ro
+    depends_on:
+      keyfile-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1
+          --eval 'quit(db.adminCommand({ ping: 1 }).ok ? 0 : 2)'
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks:
+      - sharded_network
+
+  shard2-secondary1:
+    image: mongo:8.0.30-noble
+    command:
+      - mongod
+      - --shardsvr
+      - --replSet
+      - ${MONGO_SHARD2_REPLICA_SET:-shard2-rs}
+      - --port
+      - "27017"
+      - --keyFile
+      - /etc/mongodb-keyfile/mongo-keyfile
+      - --bind_ip_all
+      - --auth
+      - --oplogSize
+      - "256"
+      - --wiredTigerCacheSizeGB
+      - "0.25"
+    volumes:
+      - shard2_secondary1_data:/data/db
+      - shard2_secondary1_config:/data/configdb
+      - keyfile_data:/etc/mongodb-keyfile:ro
+    depends_on:
+      keyfile-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1
+          --eval 'quit(db.adminCommand({ ping: 1 }).ok ? 0 : 2)'
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks:
+      - sharded_network
+
+  shard2-secondary2:
+    image: mongo:8.0.30-noble
+    command:
+      - mongod
+      - --shardsvr
+      - --replSet
+      - ${MONGO_SHARD2_REPLICA_SET:-shard2-rs}
+      - --port
+      - "27017"
+      - --keyFile
+      - /etc/mongodb-keyfile/mongo-keyfile
+      - --bind_ip_all
+      - --auth
+      - --oplogSize
+      - "256"
+      - --wiredTigerCacheSizeGB
+      - "0.25"
+    volumes:
+      - shard2_secondary2_data:/data/db
+      - shard2_secondary2_config:/data/configdb
+      - keyfile_data:/etc/mongodb-keyfile:ro
     depends_on:
       keyfile-init:
         condition: service_completed_successfully
@@ -379,6 +527,22 @@ volumes:
     name: sprint07_shard2_data
   shard2_config:
     name: sprint07_shard2_config
+  shard1_secondary1_data:
+    name: sprint07_shard1_secondary1_data
+  shard1_secondary1_config:
+    name: sprint07_shard1_secondary1_config
+  shard1_secondary2_data:
+    name: sprint07_shard1_secondary2_data
+  shard1_secondary2_config:
+    name: sprint07_shard1_secondary2_config
+  shard2_secondary1_data:
+    name: sprint07_shard2_secondary1_data
+  shard2_secondary1_config:
+    name: sprint07_shard2_secondary1_config
+  shard2_secondary2_data:
+    name: sprint07_shard2_secondary2_data
+  shard2_secondary2_config:
+    name: sprint07_shard2_secondary2_config
 
 networks:
   sharded_network:
