@@ -190,7 +190,7 @@ Transactional outbox и брокер сообщений рассматриваю
 
 Из корня репозитория:
 
-    cd infra/redis
+    cd Sprint2/infra/redis
 
 При первом запуске:
 
@@ -208,12 +208,12 @@ Transactional outbox и брокер сообщений рассматриваю
 
 ### 4.4. Cache-aside
 
-Из каталога infra/redis:
+Из каталога Sprint2/infra/redis:
 
     export REDISCLI_AUTH="$(sed -n 's/^user app on >\([^ ]*\).*/\1/p' users.acl)"
     export REDIS_URL="redis://app:${REDISCLI_AUTH}@127.0.0.1:6379/0"
     export REDIS_CACHE_NAMESPACE=local
-    cd ../../Sprint2/mongo_db
+    cd ../../mongo_db
 
 При работающей MongoDB:
 
@@ -228,9 +228,9 @@ Transactional outbox и брокер сообщений рассматриваю
 
 Из каталога Sprint2/mongo_db:
 
-    docker compose -f ../../infra/redis/compose.yaml stop redis
+    docker compose -f ../infra/redis/compose.yaml stop redis
     go run . compatibility-report
-    docker compose -f ../../infra/redis/compose.yaml start redis
+    docker compose -f ../infra/redis/compose.yaml start redis
 
 Ожидается обход кэша и чтение из MongoDB.
 Проверено 06.12.2026 в 13:15:29: Redis остановлен, приложение зафиксировало connection refused и получило пустой отчёт из MongoDB. Redis успешно запущен обратно.
@@ -274,4 +274,4 @@ Transactional outbox и брокер сообщений рассматриваю
 - Sprint2/mongo_db/main.go
 - Sprint2/mongo_db/report_cache.go
 - Sprint2/mongo_db/docs/REDIS.md
-- infra/redis/README.md
+- Sprint2/infra/redis/README.md
