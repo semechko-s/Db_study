@@ -1,2 +1,3 @@
 user default off
 user app on >CHANGE_ME ~db-study:* ~presence:* +ping +hello +get +set +del +ttl +mget +client|setinfo +client|setname (+hset +hget +hgetall +zadd +zrange +zrem +zcard +eval +evalsha ~db-study:queue:*)
+user replicator on >REPLICA_PASSWORD +ping +replconf +psync

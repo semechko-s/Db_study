@@ -10,5 +10,28 @@ services:
       - ./users.acl:/usr/local/etc/redis/users.acl:ro
       - redis_data:/data
 
+  redis-replica:
+    image: redis:7.4
+    container_name: sprint8-redis-replica
+    depends_on:
+      - redis
+    command:
+      - sh
+      - -c
+      - |
+        password=$$(sed -n 's/^user replicator on >\([^ ]*\).*/\1/p' /usr/local/etc/redis/users.acl)
+        if [ -z "$$password" ]; then
+          echo "Replication password not found"
+          exit 1
+        fi
+        exec redis-server /usr/local/etc/redis/redis-replica.conf --masterauth "$$password"
+    ports:
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - ./redis-replica.conf:/usr/local/etc/redis/redis-replica.conf:ro
+      - ./users.acl:/usr/local/etc/redis/users.acl:ro
+      - redis_replica_data:/data
+
 volumes:
   redis_data:
+  redis_replica_data:
