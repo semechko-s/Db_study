@@ -1,0 +1,126 @@
+name: service-center-experiments
+
+x-api-image: &api-image
+  image: service-center-experiments-api:local
+  build:
+    context: ../..
+    dockerfile: infra/experiments/Dockerfile
+
+x-postgres-url: &postgres-url postgres://lab:lab@postgres:5432/service_center?sslmode=disable
+
+services:
+  postgres:
+    image: postgres:17.5
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: service_center
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "lab", "-d", "service_center"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: migrate/migrate:v4.18.3
+    command: ["-path", "/migrations", "-database", *postgres-url, "up"]
+    volumes:
+      - ../../migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mongo:
+    image: mongo:7.0.28-jammy
+    volumes:
+      - mongo_data:/data/db
+    healthcheck: &mongo-health
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping: 1}).ok ? 0 : 1)"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        sed 's/CHANGE_ME/lab-redis/' /config/users.acl.example > /tmp/experiments.acl
+        chmod 644 /tmp/experiments.acl
+        exec docker-entrypoint.sh redis-server /config/redis.conf --aclfile /tmp/experiments.acl
+    volumes:
+      - ../redis:/config:ro
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=lab-redis redis-cli --user app ping | grep -qx PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mongo-indexes:
+    <<: *api-image
+    command: []
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  api:
+    <<: *api-image
+    command: ["serve"]
+    environment:
+      DATABASE_URL: *postgres-url
+      MONGODB_URI: mongodb://mongo:27017
+      REDIS_URL: redis://app:lab-redis@redis:6379/0
+      REDIS_CACHE_NAMESPACE: experiments
+      HTTP_ADDR: 0.0.0.0:8080
+    ports:
+      - "127.0.0.1:${EXPERIMENTS_HTTP_PORT:-18080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mongo-indexes:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  generate:
+    profiles: [postgres-load]
+    image: python:3.12.10-slim-bookworm
+    entrypoint: ["/bin/sh", "-ec", "pip install --disable-pip-version-check 'psycopg[binary]==3.2.9' && exec python /scripts/generate_data.py \"$$@\"", "generate"]
+    command: ["--mode", "load", "--seed", "42"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: service_center
+      PGUSER: lab
+      PGPASSWORD: lab
+    volumes:
+      - ../../scripts:/scripts:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  mongo-benchmark-db:
+    profiles: [mongo-load]
+    image: mongo:7.0.28-jammy
+    tmpfs:
+      - /data/db
+    healthcheck: *mongo-health
+
+  mongo-benchmark:
+    <<: *api-image
+    profiles: [mongo-load]
+    command: ["benchmark"]
+    environment:
+      MONGODB_URI: mongodb://mongo-benchmark-db:27017
+    depends_on:
+      mongo-benchmark-db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  mongo_data:
+  redis_data:
