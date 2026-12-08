@@ -1,0 +1,82 @@
+CREATE ROLE
+GRANT
+GRANT
+GRANT
+GRANT
+=== RUN   TestAPIValidation
+=== RUN   TestAPIValidation/missing_ID
+=== RUN   TestAPIValidation/negative_ID
+=== RUN   TestAPIValidation/wrong_ID_type
+=== RUN   TestAPIValidation/fractional_ID
+=== RUN   TestAPIValidation/priority_outside_range
+=== RUN   TestAPIValidation/unknown_field
+=== RUN   TestAPIValidation/broken_JSON
+=== RUN   TestAPIValidation/two_JSON_values
+=== RUN   TestAPIValidation/null
+=== RUN   TestAPIValidation/empty_body
+=== RUN   TestAPIValidation/missing_employee
+=== RUN   TestAPIValidation/oversized_body
+=== RUN   TestAPIValidation/missing_dates
+=== RUN   TestAPIValidation/invalid_calendar_date
+=== RUN   TestAPIValidation/zero_year
+=== RUN   TestAPIValidation/reversed_period
+=== RUN   TestAPIValidation/too_long_period
+=== RUN   TestAPIValidation/invalid_limit
+=== RUN   TestAPIValidation/empty_limit
+=== RUN   TestAPIValidation/repeated_query
+=== RUN   TestAPIValidation/unknown_query
+=== RUN   TestAPIValidation/unknown_route
+=== RUN   TestAPIValidation/wrong_method
+=== RUN   TestAPIValidation/OpenAPI_method
+=== RUN   TestAPIValidation/content_type
+--- PASS: TestAPIValidation (0.01s)
+    --- PASS: TestAPIValidation/missing_ID (0.00s)
+    --- PASS: TestAPIValidation/negative_ID (0.00s)
+    --- PASS: TestAPIValidation/wrong_ID_type (0.00s)
+    --- PASS: TestAPIValidation/fractional_ID (0.00s)
+    --- PASS: TestAPIValidation/priority_outside_range (0.00s)
+    --- PASS: TestAPIValidation/unknown_field (0.00s)
+    --- PASS: TestAPIValidation/broken_JSON (0.00s)
+    --- PASS: TestAPIValidation/two_JSON_values (0.00s)
+    --- PASS: TestAPIValidation/null (0.00s)
+    --- PASS: TestAPIValidation/empty_body (0.00s)
+    --- PASS: TestAPIValidation/missing_employee (0.00s)
+    --- PASS: TestAPIValidation/oversized_body (0.00s)
+    --- PASS: TestAPIValidation/missing_dates (0.00s)
+    --- PASS: TestAPIValidation/invalid_calendar_date (0.00s)
+    --- PASS: TestAPIValidation/zero_year (0.00s)
+    --- PASS: TestAPIValidation/reversed_period (0.00s)
+    --- PASS: TestAPIValidation/too_long_period (0.00s)
+    --- PASS: TestAPIValidation/invalid_limit (0.00s)
+    --- PASS: TestAPIValidation/empty_limit (0.00s)
+    --- PASS: TestAPIValidation/repeated_query (0.00s)
+    --- PASS: TestAPIValidation/unknown_query (0.00s)
+    --- PASS: TestAPIValidation/unknown_route (0.00s)
+    --- PASS: TestAPIValidation/wrong_method (0.00s)
+    --- PASS: TestAPIValidation/OpenAPI_method (0.00s)
+    --- PASS: TestAPIValidation/content_type (0.00s)
+=== RUN   TestAPIIntegration
+2026/12/06 23:27:39 compatibility cache miss
+2026/12/06 23:27:39 compatibility cache hit
+2026/12/06 23:27:39 compatibility cache bypass: Redis GET failed: dial tcp 127.0.0.1:1: connect: connection refused
+2026/12/06 23:27:39 API redis: dial tcp 127.0.0.1:1: connect: connection refused
+2026/12/06 23:27:39 API postgresql: dial tcp 127.0.0.1:1: connect: connection refused
+2026/12/06 23:27:40 API mongodb: server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }
+    api_test.go:201: PASS: six endpoints, duplicate/empty queue, cache miss/hit, SQL+Mongo counts, Redis fallback and storage errors
+--- PASS: TestAPIIntegration (1.00s)
+PASS
+ok  	sprint5-mongodb	1.330s
+MongoDB готова
+MongoDB: модель, совместимая запчасть, протокол и событие добавлены
+Учебные ID для HTTP-запросов:
+{"request_id": 2, "employee_id": 2, "diagnosis_id": 2, "part_id": 2}
+HTTP PASS 201 /api/queue/enqueue {"priority": 1, "request_id": 2, "status": "queued"}
+HTTP PASS 200 /api/reports/queue-load {"by_priority": [{"priority": 1, "pending": 1}, {"priority": 2, "pending": 0}, {"priority": 3, "pending": 0}, {"priority": 4, "pending": 0}, {"priority": 5, "pending": 0}], "pending_total": 1}
+HTTP PASS 200 /api/queue/claim {"employee_id": 2, "request_id": 2, "status": "claimed"}
+HTTP PASS 200 /api/reports/compatibility {"data": [{"manufacturer": "Demo", "model": "6b158cfbceeb307a12e4af7f", "part_count": 1}, {"manufacturer": "Demo", "model": "6b158cfd1a4f0d3d45b5b522", "part_count": 1}]}
+HTTP PASS 200 /api/reports/compatibility {"data": [{"manufacturer": "Demo", "model": "6b158cfbceeb307a12e4af7f", "part_count": 1}, {"manufacturer": "Demo", "model": "6b158cfd1a4f0d3d45b5b522", "part_count": 1}]}
+HTTP PASS 200 /api/reports/payments?from=2026-01-01&to=2027-01-01 {"data": [{"month": "2026-10-01", "payment_count": 2, "revenue": "200.00", "previous_month_revenue": null, "cumulative_revenue": "200.00"}]}
+HTTP PASS 200 /api/reports/repair-progress?limit=1 {"data": [{"request_id": 2, "status": "Принята", "work_count": 1, "repair_count": 1, "completed_repairs": 1, "diagnostic_report_count": 1, "event_count": 1}]}
+PASS: actual Redis stop gives compatibility=200 and queue-load=503
+waiting for server to shut down.... done
+server stopped

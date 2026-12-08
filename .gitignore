@@ -7,3 +7,6 @@ opencode.json
 Sprint2/mongo_db/sharding/.env
 Sprint2/mongo_db/sharding/secrets/
 Sprint2/mongo_db/sharding/*.archive
+
+# Sprint 8 API local credentials
+Sprint2/api/.env

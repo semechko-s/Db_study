@@ -1,0 +1,224 @@
+openapi: "3.0.3"
+info:
+  title: "Service Center — Sprint 8 API"
+  version: "1.0.0"
+  description: "Шесть бизнес-операций. Учебный локальный API без HTTP-аутентификации. Неизвестные/повторяющиеся query-параметры отклоняются. POST принимает один JSON-объект до 1 MiB, неизвестные поля запрещены. Ошибки всегда имеют оболочку error с code, message и необязательным details."
+servers:
+  - {"url": "http://127.0.0.1:8080"}
+paths:
+  "/api/queue/enqueue":
+    post:
+      operationId: "enqueueRequest"
+      summary: "Поставить заявку в оперативную очередь"
+      description: "Проверяет существование и активность заявки в PostgreSQL, затем атомарно создаёт Hash и запись ZSET в Redis. Приоритет 1 — высший. Существующая задача: 409 task_exists. Это оперативная очередь, статус PostgreSQL не меняется."
+      responses:
+        "201":
+          description: "Успешное выполнение"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Queued"}}}
+        "400": {"$ref": "#/components/responses/BadInput"}
+        "405": {"$ref": "#/components/responses/WrongMethod"}
+        "503": {"$ref": "#/components/responses/Unavailable"}
+        default: {"$ref": "#/components/responses/Error"}
+        "404": {"$ref": "#/components/responses/Error"}
+        "409": {"$ref": "#/components/responses/Error"}
+        "413": {"$ref": "#/components/responses/Error"}
+        "415": {"$ref": "#/components/responses/Error"}
+      requestBody:
+        required: true
+        content:
+          "application/json": {"schema": {"$ref": "#/components/schemas/EnqueueInput"}, "example": {"request_id": 1, "priority": 1}}
+  "/api/queue/claim":
+    post:
+      operationId: "claimNextTask"
+      summary: "Взять следующую задачу с наивысшим приоритетом"
+      description: "Проверяет существование сотрудника и специализацию Мастер в PostgreSQL. Lua-скрипт Redis атомарно выбирает задачу, отмечает claimed и убирает из ожидающих. Пустая очередь: 409 queue_empty. Не создаёт запись master_assignment. При сетевой ошибке результат записи может быть неизвестен; слепой повтор может взять следующую задачу."
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/Claimed"}}}
+        "400": {"$ref": "#/components/responses/BadInput"}
+        "405": {"$ref": "#/components/responses/WrongMethod"}
+        "503": {"$ref": "#/components/responses/Unavailable"}
+        default: {"$ref": "#/components/responses/Error"}
+        "404": {"$ref": "#/components/responses/Error"}
+        "409": {"$ref": "#/components/responses/Error"}
+        "413": {"$ref": "#/components/responses/Error"}
+        "415": {"$ref": "#/components/responses/Error"}
+      requestBody:
+        required: true
+        content: {"application/json": {"schema": {"$ref": "#/components/schemas/ClaimInput"}, "example": {"employee_id": 1}}}
+  "/api/reports/compatibility":
+    get:
+      operationId: "compatibilityReport"
+      summary: "Отчёт количества совместимых запчастей по моделям"
+      description: "MongoDB $lookup/$unwind/$group и существующий cache-aside Redis с TTL 300 секунд. При отказе Redis данные читаются из MongoDB; при cache miss и отказе MongoDB — 503. Пустой результат — data: []."
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/CompatibilityReport"}}}
+        "400": {"$ref": "#/components/responses/BadInput"}
+        "405": {"$ref": "#/components/responses/WrongMethod"}
+        "503": {"$ref": "#/components/responses/Unavailable"}
+        default: {"$ref": "#/components/responses/Error"}
+  "/api/reports/payments":
+    get:
+      operationId: "paymentsReport"
+      summary: "Помесячная выручка и накопительный итог"
+      description: "PostgreSQL: COUNT, SUM, LAG, накопительный SUM. from включительно, to не включается, период до 366 дней. Месяцы без оплат не добавляются. При неполных месяцах считаются только оплаты внутри периода. Суммы — строки NUMERIC. LAG и накопление рассчитываются внутри выбранного периода."
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/PaymentReport"}}}
+        "400": {"$ref": "#/components/responses/BadInput"}
+        "405": {"$ref": "#/components/responses/WrongMethod"}
+        "503": {"$ref": "#/components/responses/Unavailable"}
+        default: {"$ref": "#/components/responses/Error"}
+      parameters:
+        - {"name": "from", "in": "query", "required": true, "description": "Начало периода включительно", "schema": {"type": "string", "format": "date"}, "example": "2026-01-01"}
+        - {"name": "to", "in": "query", "required": true, "description": "Конец периода не включается", "schema": {"type": "string", "format": "date"}, "example": "2027-01-01"}
+  "/api/reports/queue-load":
+    get:
+      operationId: "queueLoadReport"
+      summary: "Загрузка оперативной очереди по приоритетам"
+      description: "Число ожидающих задач Redis и группировка по приоритетам 1–5. Назначенные задачи не учитываются. Один ZRANGE WITHSCORES даёт снимок ожидающей очереди. При отказе Redis — 503."
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/QueueLoad"}}}
+        "400": {"$ref": "#/components/responses/BadInput"}
+        "405": {"$ref": "#/components/responses/WrongMethod"}
+        "503": {"$ref": "#/components/responses/Unavailable"}
+        default: {"$ref": "#/components/responses/Error"}
+  "/api/reports/repair-progress":
+    get:
+      operationId: "repairProgressReport"
+      summary: "Сводный отчёт о ходе ремонта последних заявок"
+      description: "PostgreSQL группирует работы, ремонты и завершённые ремонты. MongoDB добавляет число протоколов (включая ревизии) и событий по pg_request_id. Последние заявки определяются по ID DESC. Общей транзакции между хранилищами нет. При отказе нужного хранилища — 503 вместо неполных данных."
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content: {"application/json": {"schema": {"$ref": "#/components/schemas/RepairProgressReport"}}}
+        "400": {"$ref": "#/components/responses/BadInput"}
+        "405": {"$ref": "#/components/responses/WrongMethod"}
+        "503": {"$ref": "#/components/responses/Unavailable"}
+        default: {"$ref": "#/components/responses/Error"}
+      parameters:
+        - {"name": "limit", "in": "query", "required": false, "description": "Количество последних заявок", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20}}
+components:
+  schemas:
+    Error:
+      type: "object"
+      additionalProperties: false
+      required: ["error"]
+      properties:
+        error:
+          type: "object"
+          additionalProperties: false
+          required: ["code", "message"]
+          properties:
+            code: {"type": "string"}
+            message: {"type": "string"}
+            details: {"type": "object", "additionalProperties": {"type": "string"}}
+    EnqueueInput:
+      type: "object"
+      additionalProperties: false
+      required: ["request_id", "priority"]
+      properties:
+        request_id: {"type": "integer", "format": "int64", "minimum": 1}
+        priority: {"type": "integer", "minimum": 1, "maximum": 5}
+    ClaimInput:
+      type: "object"
+      additionalProperties: false
+      required: ["employee_id"]
+      properties: {"employee_id": {"type": "integer", "format": "int64", "minimum": 1}}
+    Queued:
+      type: "object"
+      additionalProperties: false
+      required: ["request_id", "priority", "status"]
+      properties:
+        request_id: {"type": "integer", "format": "int64", "minimum": 1}
+        priority: {"type": "integer", "minimum": 1, "maximum": 5}
+        status: {"type": "string", "enum": ["queued"]}
+    Claimed:
+      type: "object"
+      additionalProperties: false
+      required: ["request_id", "employee_id", "status"]
+      properties:
+        request_id: {"type": "integer", "format": "int64", "minimum": 1}
+        employee_id: {"type": "integer", "format": "int64", "minimum": 1}
+        status: {"type": "string", "enum": ["claimed"]}
+    CompatibilityRow:
+      type: "object"
+      additionalProperties: false
+      required: ["manufacturer", "model", "part_count"]
+      properties:
+        manufacturer: {"type": "string"}
+        model: {"type": "string"}
+        part_count: {"type": "integer", "format": "int64", "minimum": 0}
+    CompatibilityReport:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties: {"data": {"type": "array", "items": {"$ref": "#/components/schemas/CompatibilityRow"}}}
+    PaymentMonth:
+      type: "object"
+      additionalProperties: false
+      required: ["month", "payment_count", "revenue", "previous_month_revenue", "cumulative_revenue"]
+      properties:
+        month: {"type": "string", "format": "date"}
+        payment_count: {"type": "integer", "format": "int64", "minimum": 0}
+        revenue: {"type": "string", "example": "100.00", "description": "NUMERIC возвращается строкой без округления float"}
+        previous_month_revenue:
+          type: "string"
+          nullable: true
+          description: "Предыдущий месяц с оплатами внутри выбранного периода; для первого null"
+        cumulative_revenue: {"type": "string", "example": "300.00"}
+    PaymentReport:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties: {"data": {"type": "array", "items": {"$ref": "#/components/schemas/PaymentMonth"}}}
+    QueuePriority:
+      type: "object"
+      additionalProperties: false
+      required: ["priority", "pending"]
+      properties:
+        priority: {"type": "integer", "minimum": 1, "maximum": 5}
+        pending: {"type": "integer", "format": "int64", "minimum": 0}
+    QueueLoad:
+      type: "object"
+      additionalProperties: false
+      required: ["pending_total", "by_priority"]
+      properties:
+        pending_total: {"type": "integer", "format": "int64", "minimum": 0}
+        by_priority: {"type": "array", "items": {"$ref": "#/components/schemas/QueuePriority"}, "minItems": 5, "maxItems": 5}
+    RepairProgressRow:
+      type: "object"
+      additionalProperties: false
+      required: ["request_id", "status", "work_count", "repair_count", "completed_repairs", "diagnostic_report_count", "event_count"]
+      properties:
+        request_id: {"type": "integer", "format": "int64", "minimum": 1}
+        status: {"type": "string"}
+        work_count: {"type": "integer", "format": "int64", "minimum": 0}
+        repair_count: {"type": "integer", "format": "int64", "minimum": 0}
+        completed_repairs: {"type": "integer", "format": "int64", "minimum": 0}
+        diagnostic_report_count: {"type": "integer", "format": "int64", "minimum": 0}
+        event_count: {"type": "integer", "format": "int64", "minimum": 0}
+    RepairProgressReport:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties: {"data": {"type": "array", "items": {"$ref": "#/components/schemas/RepairProgressRow"}}}
+  responses:
+    BadInput:
+      description: "Некорректные данные или параметры"
+      content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+    WrongMethod:
+      description: "Метод не поддерживается; разрешённый метод указан в Allow"
+      content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+    Unavailable:
+      description: "Необходимое хранилище недоступно"
+      content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+    Error:
+      description: "Ошибка; формат и коды описаны в README"
+      content: {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}

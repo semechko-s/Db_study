@@ -1,0 +1,37 @@
+@base = http://127.0.0.1:8080
+# Подставь ID, которые вывел python3 ../api/seed_demo.py.
+@requestId = 1
+@employeeId = 1
+
+### 1. Поставить заявку в очередь. Первый запуск: 201, повтор: 409.
+POST {{base}}/api/queue/enqueue
+Content-Type: application/json
+
+{"request_id": {{requestId}}, "priority": 1}
+
+### 2. Загрузка ожидающей очереди по приоритетам.
+GET {{base}}/api/reports/queue-load
+
+### 3. Взять следующую задачу. Пустая очередь: 409.
+POST {{base}}/api/queue/claim
+Content-Type: application/json
+
+{"employee_id": {{employeeId}}}
+
+### 4. Совместимость. Первый запрос: cache miss, следующий: cache hit в журнале API.
+GET {{base}}/api/reports/compatibility
+
+### 5. Аналитика оплат из PostgreSQL.
+GET {{base}}/api/reports/payments?from=2026-01-01&to=2027-01-01
+
+### 6. Сводка PostgreSQL + MongoDB.
+GET {{base}}/api/reports/repair-progress?limit=20
+
+### Ошибка валидации: 400 с единым JSON error.
+POST {{base}}/api/queue/enqueue
+Content-Type: application/json
+
+{"request_id": -1, "priority": 9}
+
+### OpenAPI.
+GET {{base}}/openapi.yaml
