@@ -19,6 +19,30 @@ curl --fail http://127.0.0.1:18080/api/reports/queue-load
 Новый стенд начинает с пустых данных. При занятом порте задайте
 `EXPERIMENTS_HTTP_PORT` и используйте тот же порт в HTTP-запросах.
 
+## Сквозная проверка API из чистого окружения
+
+Нужны доступ к Docker, Docker Compose v2, `python3` и `curl`. Из этого каталога выполните:
+
+```bash
+./test-clean-api.sh
+```
+
+Скрипт создаёт временный Compose-проект со свободным портом на loopback. Он применяет миграции, проверяет переходы заявки и откат ошибочных обновлений, загружает согласованные данные PostgreSQL и MongoDB, проверяет OpenAPI и все шесть HTTP-операций. Отдельно проверяются строка активного назначения в PostgreSQL, повтор после фиксации назначения без обновления Redis, ответы при остановке Redis и восстановление после запуска. При ошибке выводятся журналы. Контейнеры и тома временного проекта удаляются при выходе.
+
+## Повторные замеры PostgreSQL
+
+Из этого каталога используйте отдельный стенд без учебных данных:
+
+```bash
+docker compose -p service-center-pg-bench up -d migrate
+docker compose -p service-center-pg-bench wait migrate
+python3 ../../scripts/benchmark_postgres.py -- \
+  docker compose -p service-center-pg-bench exec -T postgres psql -U lab -d service_center
+docker compose -p service-center-pg-bench down
+```
+
+Скрипт проверяет наличие индексов миграции 004 и пустую базу. Фиксированный набор данных, прогревы и отключение индексов выполняются в одной транзакции. После прогона тестовые строки и изменения индексов откатываются. [Результаты и методика](../../reports/PERFORMANCE_AND_FAILURES.md#postgresql--активные-резервы)
+
 ## Профили нагрузки
 
 Лёгкое заполнение PostgreSQL существующим генератором с фиксированным seed:

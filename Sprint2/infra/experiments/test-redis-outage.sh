@@ -3,7 +3,11 @@ set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 compose=(docker compose)
-base_url="http://127.0.0.1:${EXPERIMENTS_HTTP_PORT:-18080}"
+if [[ -n "${EXPERIMENTS_BASE_URL:-}" ]]; then
+    base_url=$EXPERIMENTS_BASE_URL
+else
+    base_url="http://127.0.0.1:${EXPERIMENTS_HTTP_PORT:-18080}"
+fi
 workdir=$(mktemp -d)
 restore_redis=false
 
