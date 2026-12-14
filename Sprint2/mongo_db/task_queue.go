@@ -274,3 +274,44 @@ func (queue *TaskQueue) listTasks(
 
 	return tasks, nil
 }
+
+// nextRequestID reads the queue head without removing it before SQL commits.
+func (queue *TaskQueue) nextRequestID(ctx context.Context) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, taskQueueTimeout)
+	defer cancel()
+
+	members, err := queue.client.ZRange(ctx, taskQueueKey, 0, 0).Result()
+	if err != nil || len(members) == 0 {
+		return 0, err
+	}
+	return strconv.ParseInt(members[0], 10, 64)
+}
+
+const finishAssignmentScript = `
+local status = redis.call("HGET", KEYS[2], "status")
+if status ~= "queued" then
+    if status == false then
+        redis.call("ZREM", KEYS[1], ARGV[1])
+    end
+    return 0
+end
+if ARGV[2] == "0" then
+    redis.call("DEL", KEYS[2])
+else
+    redis.call("HSET", KEYS[2], "status", "claimed",
+        "employee_id", ARGV[2], "claimed_at", ARGV[3])
+end
+return redis.call("ZREM", KEYS[1], ARGV[1])
+`
+
+// A zero employeeID discards a task for a missing or terminal request.
+func (queue *TaskQueue) finishAssignment(ctx context.Context, requestID, employeeID int64) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, taskQueueTimeout)
+	defer cancel()
+
+	id := strconv.FormatInt(requestID, 10)
+	removed, err := queue.client.Eval(ctx, finishAssignmentScript,
+		[]string{taskQueueKey, taskKeyPrefix + id}, id,
+		strconv.FormatInt(employeeID, 10), time.Now().UTC().Format(time.RFC3339)).Int()
+	return removed == 1, err
+}

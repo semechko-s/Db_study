@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -78,14 +79,69 @@ func (api *businessAPI) claim(r *http.Request) (any, error) {
 		return nil, unavailable("redis", err)
 	}
 	defer queue.Close()
-	requestID, err := queue.claimTask(r.Context(), input.EmployeeID)
-	if err != nil {
-		if err.Error() == "task queue is empty" {
-			return nil, &apiError{Status: 409, Code: "queue_empty", Message: "В очереди нет ожидающих задач"}
+	for {
+		requestID, err := queue.nextRequestID(r.Context())
+		if err != nil {
+			return nil, unavailable("redis", err)
 		}
-		return nil, unavailable("redis", err)
+		if requestID == 0 {
+			return nil, &apiError{Status: 409, Code: "queue_empty", Message: "Нет доступных задач"}
+		}
+
+		assignedEmployee, created, err := api.persistAssignment(r.Context(), requestID, input.EmployeeID)
+		if err != nil {
+			return nil, unavailable("postgresql", err)
+		}
+		updated, err := queue.finishAssignment(r.Context(), requestID, assignedEmployee)
+		if err != nil {
+			return nil, unavailable("redis", err)
+		}
+		if (created || updated) && assignedEmployee == input.EmployeeID {
+			return map[string]any{"request_id": requestID, "employee_id": assignedEmployee, "status": taskStatusClaimed}, nil
+		}
 	}
-	return map[string]any{"request_id": requestID, "employee_id": input.EmployeeID, "status": taskStatusClaimed}, nil
+}
+
+// Lock the request before reading the active assignment. Retrying after a Redis
+// failure reuses the SQL assignment instead of creating or replacing it.
+func (api *businessAPI) persistAssignment(ctx context.Context, requestID, employeeID int64) (int64, bool, error) {
+	tx, err := api.pg.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, false, err
+	}
+	defer tx.Rollback()
+
+	var status string
+	err = tx.QueryRowContext(ctx, "SELECT status FROM request WHERE id=$1 FOR UPDATE", requestID).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) || status == "Закрыта" || status == "Отменена" {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+
+	// The partial unique index also protects against a concurrent SQL writer
+	// that does not acquire the request lock before assigning a master.
+	result, err := tx.ExecContext(ctx, `
+		INSERT INTO master_assignment(request_id, employee_id) VALUES ($1, $2)
+		ON CONFLICT (request_id) WHERE is_active DO NOTHING`, requestID, employeeID)
+	if err != nil {
+		return 0, false, err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return 0, false, err
+	}
+	var assignedEmployee int64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT employee_id FROM master_assignment WHERE request_id=$1 AND is_active FOR SHARE`,
+		requestID).Scan(&assignedEmployee); err != nil {
+		return 0, false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, false, err
+	}
+	return assignedEmployee, count == 1, nil
 }
 
 func (api *businessAPI) compatibility(r *http.Request) (any, error) {
