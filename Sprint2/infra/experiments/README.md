@@ -1,5 +1,7 @@
 # Стенд для экспериментов
 
+[Запуск демостенда одной командой с готовыми учётными записями](../../../README.md#быстрый-запуск-демостенда)
+
 Запускайте команды из `Sprint2/infra/experiments` с Docker Compose v2.
 Стенд создаёт собственные контейнеры, сеть и тома. PostgreSQL, MongoDB и Redis
 доступны внутри сети Compose. API доступен только на loopback. Пароли в
@@ -10,9 +12,10 @@ MongoDB 8.0.30 блокирует запуск ([SERVER-121912](https://jira.mon
 ```bash
 docker compose up -d --build api
 docker compose ps -a
-curl --fail http://127.0.0.1:18080/api/reports/compatibility
-curl --fail http://127.0.0.1:18080/api/reports/queue-load
+curl --fail http://127.0.0.1:18080/openapi.yaml
 ```
+
+После первого запуска [создайте учётную запись руководителя](../../api/README.md#интерфейс-ргр). Для отдельного теста отказа Redis потребуется пароль руководителя.
 
 Перед запуском API `migrate` применяет SQL-миграции из `Sprint2/migrations`
 через golang-migrate, а `mongo-indexes` создаёт индексы командой приложения.
