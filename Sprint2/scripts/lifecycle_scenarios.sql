@@ -102,16 +102,6 @@ SET status = 'Принята',
     received_at = now()
 WHERE id = :request1_id;
 
-INSERT INTO status_history
-    (request_id, old_status, new_status, reason, changed_at)
-VALUES (
-    :request1_id,
-    'Создана',
-    'Принята',
-    'Устройство физически принято в сервис',
-    now()
-);
-
 -- Назначаем мастера.
 INSERT INTO master_assignment
     (request_id, employee_id, assigned_at, is_active)
@@ -126,16 +116,6 @@ VALUES (
 UPDATE request
 SET status = 'На диагностике'
 WHERE id = :request1_id;
-
-INSERT INTO status_history
-    (request_id, old_status, new_status, reason, changed_at)
-VALUES (
-    :request1_id,
-    'Принята',
-    'На диагностике',
-    'Мастер приступил к диагностике',
-    now()
-);
 
 INSERT INTO diagnosis
     (request_id, master_id, performed_at, result, detected_malfunction)
@@ -177,33 +157,14 @@ SET status = 'Ожидание',
     preliminary_cost = 800.00
 WHERE id = :request1_id;
 
-INSERT INTO status_history
-    (request_id, old_status, new_status, reason, changed_at)
-VALUES (
-    :request1_id,
-    'На диагностике',
-    'Ожидание',
-    'CLIENT_APPROVAL',
-    now()
-);
-
 -- Шаг 4. Клиент соглашается на ремонт.
 UPDATE request
 SET status = 'В ремонте',
     client_approved = true,
     approval_at = now(),
+    approval_method = 'Телефон',
     waiting_reason = NULL
 WHERE id = :request1_id;
-
-INSERT INTO status_history
-    (request_id, old_status, new_status, reason, changed_at)
-VALUES (
-    :request1_id,
-    'Ожидание',
-    'В ремонте',
-    'Клиент согласовал ремонт',
-    now()
-);
 
 UPDATE work
 SET status = 'Согласована',
@@ -263,25 +224,15 @@ WHERE id = :work1_id;
 -- Заявка готова к выдаче.
 UPDATE request
 SET status = 'Готова',
-    total_cost = 800.00
+    total_cost = 1100.00
 WHERE id = :request1_id;
-
-INSERT INTO status_history
-    (request_id, old_status, new_status, reason, changed_at)
-VALUES (
-    :request1_id,
-    'В ремонте',
-    'Готова',
-    'Ремонт завершён',
-    now()
-);
 
 -- Шаг 7. Оплата и выдача устройства.
 INSERT INTO payment
     (request_id, amount, paid_at, method, status)
 VALUES (
     :request1_id,
-    800.00,
+    1100.00,
     now(),
     'Наличные',
     'Оплачено'
@@ -292,16 +243,6 @@ SET status = 'Закрыта',
     issued_at = now(),
     completed_at = now()
 WHERE id = :request1_id;
-
-INSERT INTO status_history
-    (request_id, old_status, new_status, reason, changed_at)
-VALUES (
-    :request1_id,
-    'Готова',
-    'Закрыта',
-    'Устройство выдано клиенту, оплата получена',
-    now()
-);
 
 -- ============================================================
 -- СЦЕНАРИЙ 2. Замена мастера на действующей заявке
