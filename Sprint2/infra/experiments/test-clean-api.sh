@@ -26,6 +26,8 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 "${compose[@]}" up -d --build api
+export CENTER_MANAGER_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
+printf '%s\n' "$CENTER_MANAGER_PASSWORD" | docker compose exec -T api service-center init-manager
 "${sql[@]}" < ../../test/request_lifecycle_checks.sql
 ids=$("${sql[@]}" < ../../api/seed_demo.sql)
 "${compose[@]}" exec -T -e "API_DEMO_IDS=$ids" mongo mongosh --quiet --norc --file /dev/stdin < ../../api/seed_demo.js
@@ -34,6 +36,11 @@ export EXPERIMENTS_BASE_URL="http://$("${compose[@]}" port api 8080)"
 python3 -E - "$EXPERIMENTS_BASE_URL" "$ids" <<'PY'
 import json
 import subprocess
+import os
+import secrets
+from urllib.request import build_opener, HTTPCookieProcessor
+manager = build_opener(HTTPCookieProcessor())
+operator = build_opener(HTTPCookieProcessor())
 import sys
 import time
 from urllib.error import HTTPError, URLError
@@ -51,11 +58,12 @@ def sql(statement):
     ).strip()
 
 
-def request(path, expected, data=None):
+def request(path, expected, data=None, client=None):
+    client = client or (operator if path.startswith("/api/queue/") else manager)
     payload = json.dumps(data).encode() if data is not None else None
     headers = {"Content-Type": "application/json"} if payload is not None else {}
     try:
-        response = urlopen(Request(base_url + path, data=payload, headers=headers), timeout=12)
+        response = client.open(Request(base_url + path, data=payload, headers=headers), timeout=12)
     except HTTPError as error:
         response = error
     with response:
@@ -77,6 +85,11 @@ while True:
             raise
         time.sleep(1)
 
+request("/api/login", 200, dict(login="manager", password=os.environ["CENTER_MANAGER_PASSWORD"]))
+op_id = request("/api/center/action", 200, dict(action="staff", name="Test", role="Оператор"))["id"]
+credentials = dict(login="operator", password=secrets.token_urlsafe(24))
+request("/api/access", 200, dict(employee=op_id, **credentials))
+request("/api/login", 200, credentials, operator)
 request_id = ids["request_id"]
 employee_id = ids["employee_id"]
 task = {"request_id": request_id, "priority": 1}

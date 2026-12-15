@@ -12,11 +12,19 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"service-center/interface/backend"
 )
 
 var collections = []string{"equipment_models", "parts_catalog", "diagnostic_reports", "request_events"}
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "init-manager" {
+		if err := backend.InitManager(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "serve" {
 		if err := serveBusinessAPI(); err != nil {
 			log.Fatal(err)
@@ -83,6 +91,11 @@ func main() {
 	if len(os.Args) == 2 {
 		db := client.Database(mongoDatabaseName())
 		switch os.Args[1] {
+		case "init-demo":
+			if err = initDemo(ctx, db); err != nil {
+				log.Fatal(err)
+			}
+			return
 		case "compatibility-report", "compatibility-report-saved":
 			if err := printCompatibilityReport(ctx, db, os.Args[1] == "compatibility-report-saved"); err != nil {
 				log.Fatal(err)

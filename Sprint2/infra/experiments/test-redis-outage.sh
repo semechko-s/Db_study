@@ -26,7 +26,7 @@ trap 'exit 143' TERM
 
 request() {
     local endpoint=$1 expected=$2 output=$3 actual
-    actual=$(curl --silent --show-error --connect-timeout 2 --max-time 12 \
+    actual=$(curl -b "$workdir/cookies" --silent --show-error --connect-timeout 2 --max-time 12 \
         --output "$output" --write-out '%{http_code}' "$base_url/api/reports/$endpoint") || return 1
     if [[ "$actual" != "$expected" ]]; then
         printf '%s: ожидался HTTP %s, получен %s\n' "$endpoint" "$expected" "$actual" >&2
@@ -40,6 +40,8 @@ if [[ -z "$("${compose[@]}" ps --status running -q redis)" ]]; then
     exit 1
 fi
 
+python3 -c 'import getpass, os, json; print(json.dumps(dict(login="manager", password=os.environ.get("CENTER_MANAGER_PASSWORD") or getpass.getpass())))' |
+  curl -fsS -c "$workdir/cookies" -H 'Content-Type: application/json' --data-binary @- "$base_url/api/login" >/dev/null
 request queue-load 200 "$workdir/queue-before.json"
 request compatibility 200 "$workdir/before.json"
 echo 'До отказа: оба отчёта вернули HTTP 200.'

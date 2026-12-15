@@ -1,0 +1,51 @@
+name: service-center-demo
+
+x-base: &base Sprint2/infra/experiments/compose.yaml
+x-app: &app
+  image: service-center-demo:local
+  build:
+    context: Sprint2
+    dockerfile: infra/experiments/Dockerfile
+  environment: &env
+    DATABASE_URL: postgres://lab:lab@postgres:5432/service_center?sslmode=disable
+    MONGODB_URI: mongodb://mongo:27017
+    MONGO_APP_DATABASE: service_center_demo
+
+services:
+  postgres:
+    extends: {file: *base, service: postgres}
+  migrate:
+    extends: {file: *base, service: migrate}
+  mongo:
+    extends: {file: *base, service: mongo}
+  redis:
+    extends: {file: *base, service: redis}
+  seed:
+    <<: *app
+    command: ["init-demo"]
+    environment:
+      <<: *env
+      DEMO_MANAGER_PASSWORD: ManagerDemo1
+      DEMO_OPERATOR_PASSWORD: OperatorDemo1
+      DEMO_MASTER_PASSWORD: MasterDemo1
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      mongo: {condition: service_healthy}
+  api:
+    <<: *app
+    command: ["serve"]
+    environment:
+      <<: *env
+      REDIS_URL: redis://app:lab-redis@redis:6379/0
+      REDIS_CACHE_NAMESPACE: demo
+      HTTP_ADDR: 0.0.0.0:8080
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-18080}:8080"
+    depends_on:
+      seed: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+
+volumes:
+  postgres_data:
+  mongo_data:
+  redis_data:
