@@ -20,6 +20,12 @@ services:
     extends: {file: *base, service: mongo}
   redis:
     extends: {file: *base, service: redis}
+    command:
+      - |
+        sed 's/CHANGE_ME/lab-redis/' /config/users.acl.example > /tmp/experiments.acl
+        printf '\nuser monitor on >lab-monitor +info +ping\n' >> /tmp/experiments.acl
+        chmod 644 /tmp/experiments.acl
+        exec docker-entrypoint.sh redis-server /config/redis.conf --aclfile /tmp/experiments.acl
   seed:
     <<: *app
     command: ["init-demo"]
@@ -37,6 +43,7 @@ services:
     environment:
       <<: *env
       REDIS_URL: redis://app:lab-redis@redis:6379/0
+      REDIS_METRICS_URL: redis://monitor:lab-monitor@redis:6379/0
       REDIS_CACHE_NAMESPACE: demo
       HTTP_ADDR: 0.0.0.0:8080
     ports:
@@ -45,7 +52,41 @@ services:
       seed: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
 
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1
+    environment:
+      DATA_SOURCE_NAME: postgres://lab:lab@postgres:5432/service_center?sslmode=disable
+    depends_on:
+      postgres: {condition: service_healthy}
+  mongodb-exporter:
+    image: percona/mongodb_exporter:0.47.2
+    command: ["--mongodb.uri=mongodb://mongo:27017", "--compatible-mode", "--collector.diagnosticdata"]
+    depends_on:
+      mongo: {condition: service_healthy}
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+  grafana:
+    image: grafana/grafana:12.1.1
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-13000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-demo-grafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/demo/overview.json
+    volumes:
+      - ./monitoring/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/dashboards:/etc/grafana/demo:ro
+      - grafana_data:/var/lib/grafana
+    depends_on: [prometheus]
+
 volumes:
+  prometheus_data:
+  grafana_data:
   postgres_data:
   mongo_data:
   redis_data:

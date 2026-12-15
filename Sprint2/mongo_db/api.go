@@ -12,6 +12,7 @@ import (
 	"time"
 
 	_ "github.com/lib/pq"
+	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 
@@ -75,7 +76,18 @@ func serveBusinessAPI() error {
 	if address == "" {
 		address = "127.0.0.1:8080"
 	}
-	server := &http.Server{Addr: address, Handler: backend.New(pg, api.routes()), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: time.Minute}
+	var monitor *redis.Client
+	if raw := os.Getenv("REDIS_METRICS_URL"); raw != "" {
+		opts, err := redis.ParseURL(raw)
+		if err != nil {
+			return fmt.Errorf("invalid REDIS_METRICS_URL")
+		}
+		opts.MaxRetries = -1
+		opts.ContextTimeoutEnabled = true
+		monitor = redis.NewClient(opts)
+		defer monitor.Close()
+	}
+	server := &http.Server{Addr: address, Handler: monitored(backend.New(pg, api.routes()), pg, monitor), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: time.Minute}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
