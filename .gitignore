@@ -10,3 +10,6 @@ Sprint2/mongo_db/sharding/*.archive
 
 # Sprint 8 API local credentials
 Sprint2/api/.env
+
+# Local demo port override
+/.env

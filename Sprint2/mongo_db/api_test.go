@@ -14,6 +14,8 @@ import (
 
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"service-center/interface/backend"
 )
 
 func callAPI(t *testing.T, api *businessAPI, method, path, body string, status int) *httptest.ResponseRecorder {
@@ -21,13 +23,13 @@ func callAPI(t *testing.T, api *businessAPI, method, path, body string, status i
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
-	api.ServeHTTP(response, request)
+	api.routes().Dispatch(response, request)
 	if response.Code != status {
 		t.Fatalf("%s %s: %d %s", method, path, response.Code, response.Body)
 	}
 	if status >= 400 {
 		var envelope struct {
-			Error apiError `json:"error"`
+			Error backend.APIError `json:"error"`
 		}
 		mustAPI(t, json.Unmarshal(response.Body.Bytes(), &envelope))
 		if envelope.Error.Code == "" || envelope.Error.Message == "" {
@@ -76,7 +78,7 @@ func TestAPIValidation(t *testing.T) {
 	t.Run("content type", func(t *testing.T) {
 		response := httptest.NewRecorder()
 		request := httptest.NewRequest("POST", "/api/queue/claim", strings.NewReader(`{}`))
-		(&businessAPI{}).ServeHTTP(response, request)
+		(&businessAPI{}).routes().Dispatch(response, request)
 		if response.Code != 415 {
 			t.Fatalf("status=%d", response.Code)
 		}
@@ -134,13 +136,17 @@ func TestAPIIntegration(t *testing.T) {
 	}
 	check("POST", "/api/queue/enqueue", `{"request_id":9223372036854775807,"priority":1}`, 404)
 	check("POST", "/api/queue/claim", `{"employee_id":9223372036854775807}`, 404)
-	if _, err := pg.ExecContext(ctx, "UPDATE request SET status='Отменена' WHERE id=$1", ids.RequestID); err != nil {
+	var cancelledID int64
+	if err := pg.QueryRowContext(ctx, `
+		INSERT INTO request(equipment_id, description)
+		SELECT equipment_id, 'Cancelled API fixture' FROM request WHERE id=$1 RETURNING id`,
+		ids.RequestID).Scan(&cancelledID); err != nil {
 		t.Fatal(err)
 	}
-	check("POST", "/api/queue/enqueue", `{"request_id":`+strconvID(ids.RequestID)+`,"priority":1}`, 409)
-	if _, err := pg.ExecContext(ctx, "UPDATE request SET status='Принята' WHERE id=$1", ids.RequestID); err != nil {
+	if _, err := pg.ExecContext(ctx, "UPDATE request SET status='Отменена' WHERE id=$1", cancelledID); err != nil {
 		t.Fatal(err)
 	}
+	check("POST", "/api/queue/enqueue", `{"request_id":`+strconvID(cancelledID)+`,"priority":1}`, 409)
 	if _, err := pg.ExecContext(ctx, "UPDATE employee SET specialization='Оператор' WHERE id=$1", ids.EmployeeID); err != nil {
 		t.Fatal(err)
 	}
@@ -157,6 +163,12 @@ func TestAPIIntegration(t *testing.T) {
 	}
 	check("POST", "/api/queue/claim", `{"employee_id":`+strconvID(ids.EmployeeID)+`}`, 200)
 	check("POST", "/api/queue/claim", `{"employee_id":`+strconvID(ids.EmployeeID)+`}`, 409)
+	var assignedEmployee int64
+	if err := pg.QueryRowContext(ctx, `
+		SELECT employee_id FROM master_assignment WHERE request_id=$1 AND is_active`,
+		ids.RequestID).Scan(&assignedEmployee); err != nil || assignedEmployee != ids.EmployeeID {
+		t.Fatalf("PostgreSQL assignment: employee=%d error=%v", assignedEmployee, err)
+	}
 	afterClaim := check("GET", "/api/reports/queue-load", "", 200)
 	if !strings.Contains(afterClaim.Body.String(), `"pending_total":0`) {
 		t.Fatal(afterClaim.Body)

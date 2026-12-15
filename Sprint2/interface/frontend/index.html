@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Сервисный центр</title>
+  <link rel="stylesheet" href="style.css" />
+  <body>
+    <div id="signin" hidden>
+      <form id="login">
+        <div class="brand"><span class="logo">S</span>Сервисный центр</div>
+        <h1>Вход в систему</h1>
+        <p class="muted">Используйте учётную запись сотрудника</p>
+        <label
+          >Логин<input
+            name="login"
+            required
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+        /></label>
+        <label
+          >Пароль<input
+            name="password"
+            type="password"
+            required
+            autocomplete="current-password"
+        /></label>
+        <p id="loginError" role="alert"></p>
+        <button class="primary">Войти</button>
+      </form>
+    </div>
+    <aside hidden>
+      <div class="brand">
+        <svg viewBox="0 0 40 40">
+          <rect width="40" height="40" rx="12" fill="#315ff4" />
+          <path
+            d="M27 12H16a4 4 0 000 8h8a4 4 0 010 8H13"
+            stroke="white"
+            stroke-width="4"
+            fill="none"
+            stroke-linecap="round"
+          /></svg
+        >Сервисный<br />центр
+      </div>
+      <nav></nav>
+      <small id="connection" role="status">Подключение…</small>
+    </aside>
+    <main hidden>
+      <header>
+        <div>
+          <h1></h1>
+          <span id="date"></span>
+        </div>
+        <div class="row">
+          <div id="profile"></div>
+          <button id="logout">Выйти</button>
+          <button id="refresh" title="Обновить" aria-label="Обновить"></button
+          ><button class="primary" data-action="create">＋ Новая заявка</button>
+        </div>
+      </header>
+      <div id="content"></div>
+    </main>
+    <dialog>
+      <div class="row">
+        <h2></h2>
+        <button aria-label="Закрыть" id="exit">×</button>
+      </div>
+      <div id="body"></div>
+      <p role="alert"></p>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script src="app.js"></script>
+  </body>
+</html>

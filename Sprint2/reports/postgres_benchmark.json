@@ -1,0 +1,240 @@
+{
+  "environment": {
+    "server": "PostgreSQL 16.15 (Ubuntu 16.15-1.pgdg26.04+2) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, 64-bit",
+    "reservations": 12000,
+    "active_reservations": 2400
+  },
+  "queries": {
+    "1": {
+      "indexed": {
+        "execution_ms": [
+          0.043,
+          0.023,
+          0.027,
+          0.023,
+          0.025,
+          0.023,
+          0.032
+        ],
+        "median_ms": 0.025,
+        "plans": [
+          {
+            "node": "Aggregate",
+            "children": [
+              {
+                "node": "Nested Loop",
+                "children": [
+                  {
+                    "node": "Index Scan",
+                    "index": "idx_part_article",
+                    "relation": "part"
+                  },
+                  {
+                    "node": "Index Scan",
+                    "index": "idx_part_reservation_active_part",
+                    "relation": "part_reservation"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "without_004": {
+        "execution_ms": [
+          0.23,
+          0.336,
+          0.243,
+          0.237,
+          0.382,
+          0.24,
+          0.236
+        ],
+        "median_ms": 0.24,
+        "plans": [
+          {
+            "node": "Aggregate",
+            "children": [
+              {
+                "node": "Nested Loop",
+                "children": [
+                  {
+                    "node": "Seq Scan",
+                    "relation": "part"
+                  },
+                  {
+                    "node": "Index Scan",
+                    "index": "idx_part_reservation_active_part",
+                    "relation": "part_reservation"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "2": {
+      "indexed": {
+        "execution_ms": [
+          11.378,
+          12.573,
+          11.466,
+          12.801,
+          10.661,
+          12.399,
+          10.437
+        ],
+        "median_ms": 11.466,
+        "plans": [
+          {
+            "node": "Sort",
+            "children": [
+              {
+                "node": "Hash Join",
+                "children": [
+                  {
+                    "node": "Hash Join",
+                    "children": [
+                      {
+                        "node": "Seq Scan",
+                        "relation": "request"
+                      },
+                      {
+                        "node": "Hash",
+                        "children": [
+                          {
+                            "node": "Hash Join",
+                            "children": [
+                              {
+                                "node": "Seq Scan",
+                                "relation": "work"
+                              },
+                              {
+                                "node": "Hash",
+                                "children": [
+                                  {
+                                    "node": "Hash Join",
+                                    "children": [
+                                      {
+                                        "node": "Seq Scan",
+                                        "relation": "repair"
+                                      },
+                                      {
+                                        "node": "Hash",
+                                        "children": [
+                                          {
+                                            "node": "Index Scan",
+                                            "index": "idx_part_reservation_active_part",
+                                            "relation": "part_reservation"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "node": "Hash",
+                    "children": [
+                      {
+                        "node": "Seq Scan",
+                        "relation": "part"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "without_004": {
+        "execution_ms": [
+          15.828,
+          10.091,
+          13.287,
+          10.893,
+          10.157,
+          10.037,
+          12.599
+        ],
+        "median_ms": 10.893,
+        "plans": [
+          {
+            "node": "Sort",
+            "children": [
+              {
+                "node": "Hash Join",
+                "children": [
+                  {
+                    "node": "Hash Join",
+                    "children": [
+                      {
+                        "node": "Seq Scan",
+                        "relation": "request"
+                      },
+                      {
+                        "node": "Hash",
+                        "children": [
+                          {
+                            "node": "Hash Join",
+                            "children": [
+                              {
+                                "node": "Seq Scan",
+                                "relation": "work"
+                              },
+                              {
+                                "node": "Hash",
+                                "children": [
+                                  {
+                                    "node": "Hash Join",
+                                    "children": [
+                                      {
+                                        "node": "Seq Scan",
+                                        "relation": "repair"
+                                      },
+                                      {
+                                        "node": "Hash",
+                                        "children": [
+                                          {
+                                            "node": "Index Scan",
+                                            "index": "idx_part_reservation_active_part",
+                                            "relation": "part_reservation"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "node": "Hash",
+                    "children": [
+                      {
+                        "node": "Seq Scan",
+                        "relation": "part"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

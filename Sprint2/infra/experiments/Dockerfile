@@ -1,8 +1,10 @@
 FROM golang:1.24.4-bookworm AS build
-WORKDIR /src
+WORKDIR /src/mongo_db
+COPY interface/go.mod interface/go.sum ../interface/
 COPY mongo_db/go.mod mongo_db/go.sum ./
 RUN go mod download
 COPY mongo_db/*.go ./
+COPY interface/ ../interface/
 RUN CGO_ENABLED=0 go build -trimpath -o /service-center .
 
 FROM debian:bookworm-slim

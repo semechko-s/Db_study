@@ -2,10 +2,118 @@ openapi: "3.0.3"
 info:
   title: "Service Center — Sprint 8 API"
   version: "1.0.0"
-  description: "Шесть бизнес-операций. Учебный локальный API без HTTP-аутентификации. Неизвестные/повторяющиеся query-параметры отклоняются. POST принимает один JSON-объект до 1 MiB, неизвестные поля запрещены. Ошибки всегда имеют оболочку error с code, message и необязательным details."
+  description: "Очередь, отчёты и интерфейс сервисного центра. Учебный локальный API с сессионной аутентификацией. Неизвестные/повторяющиеся query-параметры отклоняются. POST принимает один JSON-объект до 1 MiB, неизвестные поля запрещены. Ошибки всегда имеют оболочку error с code, message и необязательным details."
 servers:
   - {"url": "http://127.0.0.1:8080"}
+security:
+  - session: []
 paths:
+  /api/login:
+    post:
+      security: []
+      summary: Вход по логину и паролю
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login: {type: string}
+                password: {type: string, format: password}
+      responses:
+        "200": {description: Сессия создана на 8 часов}
+        default: {"$ref": "#/components/responses/Error"}
+  /api/me:
+    get:
+      summary: Текущий сотрудник и операции роли
+      responses:
+        "200": {description: Пользователь и доступные действия}
+        default: {"$ref": "#/components/responses/Error"}
+  /api/logout:
+    post:
+      summary: Завершить сессию
+      responses:
+        "200": {description: Сессия удалена}
+        default: {"$ref": "#/components/responses/Error"}
+  /api/access:
+    post:
+      summary: Выдать или отключить доступ сотруднику (руководитель)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [employee]
+              properties:
+                employee: {type: integer, format: int64, minimum: 1}
+                login: {type: string}
+                password: {type: string, format: password}
+                disable: {type: boolean}
+      responses:
+        "200": {description: Права обновлены и прежние сессии завершены}
+        default: {"$ref": "#/components/responses/Error"}
+  /api/center:
+    get:
+      operationId: center
+      summary: Снимок данных сервисного центра
+      responses:
+        "200":
+          description: Заявки, справочники, работы, склад, история и оплаты
+          content:
+            application/json:
+              schema: {type: object}
+        default: {"$ref": "#/components/responses/Error"}
+  /api/center/action:
+    post:
+      operationId: centerAction
+      summary: Выполнить операцию сервисного центра
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [client, equipment, staff, part, create, edit, accept, assign, start, diagnose, approve, revise, repair, reserve, release, finish, discard, ready, close, cancel]
+                name: {type: string}
+                phone: {type: string}
+                type: {type: string}
+                manufacturer: {type: string}
+                model: {type: string}
+                serial: {type: string}
+                description: {type: string}
+                reason: {type: string}
+                method: {type: string}
+                cost: {type: string}
+                price: {type: string}
+                role: {type: string}
+                article: {type: string}
+                old: {type: string}
+                id: {type: integer, format: int64}
+                master: {type: integer, format: int64}
+                operator: {type: integer, format: int64}
+                equipment: {type: integer, format: int64}
+                client: {type: integer, format: int64}
+                part: {type: integer, format: int64}
+                repair: {type: integer, format: int64}
+                quantity: {type: integer, format: int64}
+      responses:
+        "200":
+          description: Номер записи
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: integer, format: int64}
+        default: {"$ref": "#/components/responses/Error"}
   "/api/queue/enqueue":
     post:
       operationId: "enqueueRequest"
@@ -31,7 +139,7 @@ paths:
     post:
       operationId: "claimNextTask"
       summary: "Взять следующую задачу с наивысшим приоритетом"
-      description: "Проверяет существование сотрудника и специализацию Мастер в PostgreSQL. Lua-скрипт Redis атомарно выбирает задачу, отмечает claimed и убирает из ожидающих. Пустая очередь: 409 queue_empty. Не создаёт запись master_assignment. При сетевой ошибке результат записи может быть неизвестен; слепой повтор может взять следующую задачу."
+      description: "Проверяет существование сотрудника и специализацию Мастер в PostgreSQL. API выбирает задачу по приоритету, сохраняет активное назначение в master_assignment PostgreSQL, затем Lua-скрипт Redis отмечает claimed и убирает задачу из ожидающих. Пустая очередь: 409 queue_empty. При сетевой ошибке результат записи может быть неизвестен; слепой повтор может взять следующую задачу."
       responses:
         "200":
           description: "Успешное выполнение"
@@ -105,6 +213,11 @@ paths:
       parameters:
         - {"name": "limit", "in": "query", "required": false, "description": "Количество последних заявок", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20}}
 components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: center_session
   schemas:
     Error:
       type: "object"
